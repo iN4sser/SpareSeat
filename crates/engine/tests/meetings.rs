@@ -1,0 +1,121 @@
+//! Sends the guest to practice meetings in a real browser. Needs Chrome, Edge or Chromium.
+//! With SPARESEAT_TEST_MODEL=tiny that model is downloaded and the words are checked too.
+use axum::{Router, extract::State, routing::{get, post}};
+use spareseat_engine::{browser, library, link::Invite, models, picture, session::*, settings, sound};
+use spareseat_shared::*;
+use std::{path::Path, process::Command, sync::{Arc, Mutex}, time::Duration};
+
+type Notes = Arc<Mutex<Vec<String>>>;
+const PAGES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/pages/");
+async fn practice() -> (String, Notes) {
+    let notes = Notes::default();
+    let page = |f: &'static str| get(move || async move { ([("content-type", "text/html")], std::fs::read(format!("{PAGES}{f}")).unwrap()) });
+    let app = Router::new()
+        .route("/meet", page("meet.html"))
+        .route("/teams", page("teams.html"))
+        .route("/zoom", page("zoom.html"))
+        .route("/common.js", get(|| async { ([("content-type", "text/javascript")], std::fs::read(format!("{PAGES}common.js")).unwrap()) }))
+        .route("/speech.wav", get(|| async { ([("content-type", "audio/wav")], std::fs::read(format!("{PAGES}speech.wav")).unwrap()) }))
+        .route("/note", post(|State(n): State<Notes>, b: String| async move { n.lock().unwrap().push(b) }))
+        .with_state(notes.clone());
+    let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    // Browsers treat localhost like a safe site, which camera and microphone need.
+    let url = format!("http://localhost:{}", l.local_addr().unwrap().port());
+    tokio::spawn(async move { axum::serve(l, app).await.unwrap() });
+    (url, notes)
+}
+async fn attend(s: &Settings, platform: Platform, url: String, passcode: &str) -> std::result::Result<(Meeting, Vec<Phase>, u32), String> {
+    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+    let order = Order { invite: Some(Invite { platform, url, passcode: passcode.into() }), title: String::new(), lang: Lang::En };
+    let _handle = start(s.clone(), order, Arc::new(move |e| drop(tx.send(e))))?;
+    let (mut phases, mut people) = (vec![], 0);
+    let end = tokio::time::timeout(Duration::from_secs(120), async {
+        while let Some(e) = rx.recv().await {
+            match e {
+                Event::Live(l) => {
+                    people = people.max(l.people.unwrap_or(0));
+                    if phases.last() != Some(&l.phase) {
+                        phases.push(l.phase);
+                        println!("  {:?} {}", l.phase, l.note);
+                    }
+                }
+                Event::Line(l) => println!("  [{:.1}-{:.1}] {}: {}", l.start, l.end, l.who, l.text),
+                Event::Done(m) => return Ok(*m),
+                Event::Failed(e) => return Err(e),
+            }
+        }
+        Err("nothing".into())
+    });
+    Ok((end.await.map_err(|_| "too long")??, phases, people))
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "opens a browser"]
+async fn joins_records_and_leaves() {
+    let home = std::env::var_os("SPARESEAT_HOME").expect("set SPARESEAT_HOME to a folder for tests");
+    let out = Path::new(&home).join("out");
+    println!("browsers: {:?}", browser::find());
+    let (url, notes) = practice().await;
+    picture::set(&Path::new(PAGES).join("../../../../app/icons/icon.png")).unwrap();
+    let model = std::env::var("SPARESEAT_TEST_MODEL").unwrap_or_default();
+    if !model.is_empty() && models::ready(&model).is_none() {
+        models::download(&model, &spareseat_engine::Task::new(|_| {})).unwrap();
+    }
+    let hears = !model.is_empty();
+    let base = Settings { name: "Nora's notes".into(), folder: out.to_string_lossy().into(), height: 720, model, exports: vec!["txt".into(), "vtt".into()], ..settings::load() };
+    let only = std::env::var("ONLY").unwrap_or_default();
+    for (platform, path, keep, format, source) in [
+        (Platform::Meet, "meet", Keep::Video, "mp4", Source::Computer),
+        (Platform::Teams, "teams", Keep::Video, "webm", Source::Captions),
+        (Platform::Zoom, "zoom", Keep::Sound, "mp4", Source::Computer),
+    ] {
+        if !path.contains(&only) {
+            continue;
+        }
+        println!("{path}");
+        notes.lock().unwrap().clear();
+        let s = Settings { keep, format: format.into(), source, ..base.clone() };
+        let (m, phases, people) = attend(&s, platform, format!("{url}/{path}"), "9Xy2").await.unwrap();
+        let said = notes.lock().unwrap().clone();
+        println!("  {said:?}\n  {m:?}");
+        assert!([Phase::Opening, Phase::Asking, Phase::Lobby, Phase::Recording, Phase::Writing].iter().all(|p| phases.contains(p)), "{phases:?}");
+        let code = if path == "zoom" { "code=9Xy2 " } else { "" };
+        assert!(said.contains(&format!("join Nora's notes - recording {code}mic=0 cam=1")), "{said:?}");
+        assert!(said.contains(&"microphone silent".into()) && !said.contains(&"untrusted click".into()), "{said:?}");
+        assert_eq!(people, [2, 3, 2][["meet", "teams", "zoom"].iter().position(|p| *p == path).unwrap()]);
+        assert!((10..=20).contains(&m.seconds), "{}", m.seconds);
+        assert_eq!(m.title, ["Weekly budget", "Launch review", "Client call"][["meet", "teams", "zoom"].iter().position(|p| *p == path).unwrap()]);
+        // The speech has to be in the kept sound.
+        let mut loud = 0;
+        sound::read_wav(Path::new(m.sound.as_ref().unwrap()), |b, _, _| {
+            loud += b.iter().any(|x| x.unsigned_abs() > 2000) as u32;
+            Ok(())
+        })
+        .unwrap();
+        assert!(loud >= 8, "{loud} seconds with sound");
+        let file = m.video.clone().unwrap();
+        assert!(std::fs::metadata(&file).unwrap().len() > 60_000);
+        if let Ok(o) = Command::new("ffprobe").args(["-v", "error", "-show_entries", "stream=codec_type,codec_name,width,height:format=duration", "-of", "compact", &file]).output() {
+            let info = String::from_utf8_lossy(&o.stdout).into_owned();
+            println!("  {file}\n{info}");
+            let length: f32 = info.rsplit("duration=").next().unwrap().trim().parse().unwrap();
+            assert!((length - m.seconds as f32).abs() < 2.5, "{length} for {}", m.seconds);
+            assert_eq!(info.contains("video"), keep == Keep::Video);
+            assert!(info.contains("audio"));
+        }
+        if source == Source::Captions {
+            assert_eq!((m.lines[0].who.as_str(), m.lines[0].text.as_str()), ("Omar", "And so my fellow Americans"));
+        } else if hears {
+            let text = m.lines.iter().map(|l| l.text.to_lowercase()).collect::<String>();
+            assert!(text.contains("ask not what your country can do for you"), "{text}");
+            assert!(m.lines.iter().any(|l| l.who == if path == "meet" { "Sara Ali" } else { "Lina" }), "{:?}", m.lines);
+            assert_eq!(m.spoken, "en");
+        } else {
+            assert_eq!(m.trouble.as_deref(), Some("no-model"));
+        }
+        if !m.lines.is_empty() {
+            assert!(Path::new(&m.folder).join(format!("{}.vtt", m.stem)).exists());
+        }
+        assert_eq!(library::get(&m.id).unwrap(), m);
+    }
+}

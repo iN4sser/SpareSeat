@@ -1,0 +1,21 @@
+<!doctype html><title>Client call - Zoom</title>
+<style>body{background:#111;color:#fff;font:20px sans-serif}</style>
+<div id="app"></div><script src="/common.js"></script>
+<script>
+app.innerHTML = `<div id="cookies" style="position:fixed;inset:200px 0 0;background:#333"><button id="onetrust-reject-all-handler">Reject</button></div>
+<input id="input-for-name"><input id="input-for-pwd" type="password"><button id="preview-audio-control-button" aria-label="Mute">a</button><button id="preview-video-control-button" aria-label="Start Video">v</button>
+<button class="zm-btn preview-join-button">Join</button>`;
+const q = s => document.querySelector(s);
+q('#onetrust-reject-all-handler').onclick = () => cookies.remove();
+q('#preview-audio-control-button').onclick = e => e.target.setAttribute('aria-label', 'Unmute');
+q('#preview-video-control-button').onclick = e => e.target.setAttribute('aria-label', 'Stop Video');
+q('.preview-join-button').onclick = () => { note(`join ${q('#input-for-name').value} code=${q('#input-for-pwd').value} mic=${+(q('#preview-audio-control-button').ariaLabel === 'Mute')} cam=${+(q('#preview-video-control-button').ariaLabel === 'Stop Video')}`);
+  app.innerHTML = '<p>Please wait, the meeting host will let you in soon.</p><button aria-label="Leave">x</button>'; later(inside, 2000); };
+const inside = () => {
+  app.innerHTML = `<div id="stage"><div class="speaker-active-container__video-frame"><div class="video-avatar__avatar-footer"><span>Lina</span></div></div></div><div id="wc-footer"><button class="join-audio-by-voip__join-btn">Join Audio by Computer</button>
+  <button aria-label="open the participants list pane,[2] particpants participants list">P</button><button aria-label="Leave" id="l">Leave</button></div>`;
+  l.onclick = () => { note('left'); };
+  q('.join-audio-by-voip__join-btn').onclick = e => { note('sound'); e.target.remove(); speak(); };
+  later(() => { note('over'); app.insertAdjacentHTML('beforeend', '<div class="zm-modal-body-title">This meeting has been ended by host</div>'); }, 15000);
+};
+</script>

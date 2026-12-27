@@ -1,0 +1,58 @@
+name: Test
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md", "docs/**"]
+  pull_request:
+    paths-ignore: ["**.md", "docs/**"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        # GitHub often has no free Mac with Apple silicon, and then the job never starts.
+        os: [ubuntu-24.04, windows-latest, macos-26-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    env:
+      SPARESEAT_HOME: ${{ github.workspace }}/target/test-home
+      CARGO_TERM_COLOR: always
+    steps:
+      - uses: actions/checkout@v7
+      - if: runner.os == 'Linux'
+        run: .github/linux-packages.sh xvfb
+      - run: rustup update stable --no-self-update && rustup default stable && rustup target add wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
+      # The interface is the same everywhere, so one system builds it. The others get an empty page.
+      - if: runner.os == 'Linux'
+        uses: taiki-e/install-action@v2
+        with:
+          tool: trunk
+      - if: runner.os == 'Linux'
+        name: Build the interface
+        run: trunk build
+        working-directory: ui
+      - if: runner.os != 'Linux'
+        shell: bash
+        run: mkdir -p ui/dist && echo "<!doctype html>" > ui/dist/index.html
+      - name: Build the app
+        run: cargo build
+      - name: Quick tests
+        run: cargo test
+      # The same model a person downloads in the app, so its checksum is tested too.
+      - name: Send the guest to practice meetings
+        shell: bash
+        env:
+          SPARESEAT_TEST_MODEL: tiny
+          SPARESEAT_BROWSER_ARGS: ${{ runner.os == 'Linux' && '--no-sandbox' || '' }}
+        run: |
+          test="cargo test -p spareseat-engine --test meetings -- --ignored --nocapture"
+          if [ "$RUNNER_OS" = Linux ]; then xvfb-run $test; else $test; fi

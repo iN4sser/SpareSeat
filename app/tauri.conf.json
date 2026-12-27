@@ -1,0 +1,50 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "SpareSeat",
+  "identifier": "io.github.in4sser.spareseat",
+  "build": {
+    "beforeDevCommand": { "cwd": "../ui", "script": "trunk serve --port 1440" },
+    "devUrl": "http://localhost:1440",
+    "beforeBuildCommand": { "cwd": "../ui", "script": "trunk build --release" },
+    "frontendDist": "../ui/dist"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "title": "SpareSeat",
+        "width": 1080,
+        "height": 760,
+        "minWidth": 380,
+        "minHeight": 520,
+        "preventOverflow": true,
+        "theme": "Dark",
+        "backgroundColor": "#0d1e30"
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' asset: http://asset.localhost; font-src 'self'; connect-src 'self' ipc: http://ipc.localhost",
+      "assetProtocol": { "enable": true, "scope": [] }
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis", "dmg", "app", "appimage", "deb"],
+    "createUpdaterArtifacts": true,
+    "category": "Productivity",
+    "shortDescription": "Records your meetings and writes them down",
+    "longDescription": "Joins Teams, Google Meet and Zoom meetings as a guest, records them and writes down what was said, on your own computer and without API keys.",
+    "copyright": "Copyright (c) 2026 Nasser Alrayes",
+    "license": "MIT",
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
+    "macOS": { "minimumSystemVersion": "12.0", "signingIdentity": "-", "infoPlist": "Info.plist" },
+    "windows": { "nsis": { "installMode": "currentUser", "languages": ["English", "Arabic", "PortugueseBR", "Spanish", "French", "German"], "displayLanguageSelector": true } }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDg5MEQ3REU4OTNENzM5MTYKUldRV09kZVQ2SDBOaWRYNCtDVXBKNVFkSXN4RGs5WlBDa0VvR2RrY3JOcVFSQ3BlMk5KL296b28K",
+      "endpoints": ["https://github.com/iN4sser/spareseat/releases/latest/download/latest.json"],
+      "windows": { "installMode": "passive" }
+    }
+  }
+}

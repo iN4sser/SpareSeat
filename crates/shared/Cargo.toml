@@ -1,0 +1,9 @@
+[package]
+name = "spareseat-shared"
+description = "Settings, messages and texts that the app and its interface share"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+serde.workspace = true

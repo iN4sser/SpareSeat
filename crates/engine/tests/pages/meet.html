@@ -1,0 +1,28 @@
+<!doctype html><title>Weekly budget - Meet</title>
+<style>body{background:#202124;color:#fff;font:20px sans-serif}</style>
+<div id="app"></div><script src="/common.js"></script>
+<script>
+let mic = 1, cam = 0;
+const before = () => {
+  const old = document.querySelector('input')?.value || '';
+  app.innerHTML = `<button aria-label="Turn ${mic ? 'off' : 'on'} microphone" id="m">m</button><button aria-label="Turn ${cam ? 'off' : 'on'} camera" id="c">c</button>
+  <input type="text" aria-label="Your name" placeholder="Your name"><button id="j" disabled><span>Ask to join</span></button>`;
+  m.onclick = () => { mic ^= 1; before(); };
+  c.onclick = () => { cam ^= 1; before(); };
+  const i = document.querySelector('input');
+  i.value = old; j.disabled = !old;
+  i.oninput = () => j.disabled = !i.value;
+  j.onclick = () => { note(`join ${i.value} mic=${mic} cam=${cam}`); app.innerHTML = '<p>Asking to be let in...</p><button aria-label="Leave call">x</button>'; later(inside, 2000); };
+};
+const inside = () => {
+  app.innerHTML = `<div id="stage"><div data-participant-id="1">Sara</div><div data-participant-id="2">Guest</div></div>
+  <button aria-label="Turn on captions" id="cc">cc</button><button aria-label="Leave call" id="l">leave</button><button><span>Got it</span></button><div id="region"></div>`;
+  l.onclick = () => { note('left'); app.innerHTML = '<h1>You left the meeting</h1>'; };
+  cc.onclick = () => { note('captions'); cc.setAttribute('aria-label', 'Turn off captions');
+    const say = (who, t) => region.innerHTML = `<div role="region" aria-label="Captions"><div><div><img width=10 height=10 src="data:image/gif;base64,R0lGODlhAQABAAAAACw="><span>${who}</span></div><div>${t}</div></div></div>`;
+    say('Sara Ali', 'And so my fellow'); later(() => say('Sara Ali', 'And so my fellow Americans ask not'), 1500); };
+  speak();
+  later(() => { note('over'); app.innerHTML = '<h1>You\'ve been removed from the meeting</h1><button>Return to home screen</button>'; }, 14000);
+};
+later(before, 500);
+</script>

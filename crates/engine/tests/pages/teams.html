@@ -1,0 +1,25 @@
+<!doctype html><title>Launch review | Microsoft Teams</title>
+<style>body{background:#1f1f1f;color:#fff;font:20px sans-serif}</style>
+<div id="app"></div><script src="/common.js"></script>
+<script>
+app.innerHTML = '<button data-tid="joinOnWeb">Continue on this browser</button>';
+app.firstChild.onclick = () => { note('web');
+  // Teams shows its form in a frame.
+  app.innerHTML = '<iframe id="f" style="width:900px;height:400px;margin:40px;border:0"></iframe>';
+  const d = f.contentDocument;
+  d.body.innerHTML = `<input data-tid="prejoin-display-name-input" placeholder="Type your name"><div role="switch" tabindex=0 data-tid="toggle-mute" aria-checked="true">mic</div>
+  <div role="switch" tabindex=0 data-tid="toggle-video" aria-checked="false">cam</div><button data-tid="prejoin-join-button">Join now</button>`;
+  const [i, m, c, j] = d.body.children;
+  for (const b of [m, c]) b.onclick = () => b.setAttribute('aria-checked', String(b.getAttribute('aria-checked') !== 'true'));
+  j.onclick = () => { note(`join ${i.value} mic=${+(m.getAttribute('aria-checked') === 'true')} cam=${+(c.getAttribute('aria-checked') === 'true')}`);
+    app.innerHTML = '<p>Hi! Someone will let you in soon.</p><button id="hangup-button">Leave</button>'; later(inside, 2000); };
+};
+const inside = () => {
+  app.innerHTML = `<div id="stage"></div><button id="roster-button" aria-label="People">People 3</button><button id="callingButtons-showMoreBtn">More</button><button id="hangup-button">Leave</button><div id="menu"></div><div id="cap"></div>`;
+  document.getElementById('hangup-button').onclick = () => { note('left'); app.innerHTML = '<h1>You left the meeting</h1>'; };
+  document.getElementById('callingButtons-showMoreBtn').onclick = () => { menu.innerHTML = '<div role="menuitem">Captions</div>';
+    menu.firstChild.onclick = () => { note('captions'); menu.innerHTML = ''; cap.innerHTML = `<div data-tid="closed-caption-renderer-wrapper"><span data-tid="author">Omar</span><span data-tid="closed-caption-text">And so my fellow Americans</span></div>`; }; };
+  speak();
+  later(() => { note('over'); app.innerHTML = '<h1>Meeting ended</h1><button>Rejoin</button>'; }, 14000);
+};
+</script>
