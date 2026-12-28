@@ -85,6 +85,11 @@ pub fn all(m: &Meeting, s: &Settings) -> Result<()> {
 
 /// Makes the folder and the start of the file names from the template in the settings.
 pub fn place(s: &Settings, title: &str, platform: &str, at: chrono::DateTime<chrono::Local>) -> (PathBuf, String) {
+    let base = PathBuf::from(&s.folder);
+    let stem = free(&base, s.own_folder, name(s, title, platform, at));
+    (if s.own_folder { base.join(&stem) } else { base }, stem)
+}
+pub fn name(s: &Settings, title: &str, platform: &str, at: chrono::DateTime<chrono::Local>) -> String {
     let name = s
         .file_name
         .replace("{date}", &at.format("%Y-%m-%d").to_string())
@@ -96,17 +101,18 @@ pub fn place(s: &Settings, title: &str, platform: &str, at: chrono::DateTime<chr
     let clean: String = clean.trim_matches(['.', ' ']).chars().take(90).collect();
     // Names that Windows keeps for itself.
     let kept = ["con", "prn", "aux", "nul"].contains(&clean.to_lowercase().as_str());
-    let stem = if clean.is_empty() || kept { at.format("%Y-%m-%d %H-%M").to_string() } else { clean.trim_end().to_owned() };
-    let base = PathBuf::from(&s.folder);
+    if clean.is_empty() || kept { at.format("%Y-%m-%d %H-%M").to_string() } else { clean.trim_end().to_owned() }
+}
+/// The same name, or with a number when it is taken.
+pub fn free(base: &Path, own_folder: bool, stem: String) -> String {
     let taken = |n: &str| {
-        if s.own_folder {
+        if own_folder {
             base.join(n).exists()
         } else {
-            std::fs::read_dir(&base).is_ok_and(|d| d.flatten().any(|e| Path::new(&e.file_name()).file_stem().is_some_and(|f| f.to_string_lossy() == n)))
+            std::fs::read_dir(base).is_ok_and(|d| d.flatten().any(|e| Path::new(&e.file_name()).file_stem().is_some_and(|f| f.to_string_lossy() == n)))
         }
     };
-    let stem = (1..).map(|i| if i == 1 { stem.clone() } else { format!("{stem} {i}") }).find(|n| !taken(n)).unwrap_or(stem);
-    (if s.own_folder { base.join(&stem) } else { base }, stem)
+    (1..).map(|i| if i == 1 { stem.clone() } else { format!("{stem} {i}") }).find(|n| !taken(n)).unwrap_or(stem)
 }
 
 /// Reads a transcript that Teams, Zoom or Meet made (.vtt or .srt).

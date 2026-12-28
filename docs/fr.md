@@ -31,6 +31,8 @@ Il vous faut aussi Chrome, Edge, Brave ou Chromium.
 ![Une réunion prête](images/fr-meeting.webp)
 
 - Cliquez sur le crayon à côté d'une ligne pour corriger ses mots ou son intervenant. Un nom peut être changé partout d'un coup.
+- Cliquez sur le crayon à côté du titre pour renommer une réunion. Ses fichiers prennent aussi le nouveau nom.
+- **Partager** transmet l'enregistrement, le texte ou les deux à une autre application.
 - **Copier le texte** copie tout. **Enregistrer sous** crée un fichier TXT, Markdown, SRT, VTT, HTML ou JSON.
 - **Réécrire** refait le texte, par exemple après le téléchargement d'un meilleur modèle.
 - **Ouvrir le dossier** montre la vidéo et ses fichiers.

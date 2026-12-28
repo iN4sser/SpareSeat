@@ -8,14 +8,45 @@ pub fn Item(m: Meeting, shown: String) -> impl IntoView {
     let c = ctx();
     let (id, at, seconds, platform) = (m.id.clone(), m.at, m.seconds, m.platform);
     let trouble = m.trouble.filter(|_| shown.is_empty());
+    let (id, was, shown, trouble) = (StoredValue::new(id), StoredValue::new(m.title.clone()), StoredValue::new(shown), StoredValue::new(trouble));
+    let (naming, title) = (RwSignal::new(false), RwSignal::new(m.title));
+    let field = NodeRef::<leptos::html::Input>::new();
+    field.on_load(|i| {
+        spawn(async move {
+            // The title arrives in the field a moment after the field itself.
+            wait(0).await;
+            let _ = i.focus();
+            i.select();
+        });
+    });
+    let save = move |e: web_sys::SubmitEvent| {
+        e.prevent_default();
+        naming.set(false);
+        spawn(async move {
+            c.check(call::<Meeting>("rename", args! { id: id.get_value(), title: title.get_untracked() }).await);
+            c.changed.update(|n| *n += 1);
+        });
+    };
+    let stop = move || {
+        title.set(was.get_value());
+        naming.set(false);
+    };
     view! {
         <li>
-            <button class="item" on:click=move |_| c.go(Page::Meeting(id.clone()))>
-                <b dir="auto">{m.title}</b>
-                <small>{move || format!("{} · {} · {}", moment(at, c.lang.get()), clock(seconds), platform_name(c, platform))}</small>
-                {(!shown.is_empty()).then(|| view! { <span class="taste" dir="auto">{shown}</span> })}
-                {trouble.map(|t| view! { <span class="taste">{move || c.error(&t)}</span> })}
-            </button>
+            <Show when=move || naming.get() fallback=move || view! {
+                <button class="item" on:click=move |_| c.go(Page::Meeting(id.get_value()))>
+                    <b dir="auto">{title.get_untracked()}</b>
+                    <small>{move || format!("{} · {} · {}", moment(at, c.lang.get()), clock(seconds), platform_name(c, platform))}</small>
+                    {shown.with_value(|s| (!s.is_empty()).then(|| view! { <span class="taste" dir="auto">{s.clone()}</span> }))}
+                    {trouble.get_value().map(|t| view! { <span class="taste">{move || c.error(&t)}</span> })}
+                </button>
+                <button class="round" aria-label=move || c.t(RENAME) title=move || c.t(RENAME) on:click=move |_| naming.set(true)><Icon name="pen"/></button>
+            }>
+                <form class="naming" on:submit=save on:keydown=move |e| if e.key() == "Escape" { stop() }>
+                    <input type="text" dir="auto" maxlength="200" node_ref=field aria-label=move || c.t(TITLE) prop:value=title on:input=move |e| title.set(event_target_value(&e))/>
+                    <button class="primary" type="submit">{move || c.t(SAVE)}</button><button type="button" on:click=move |_| stop()>{move || c.t(CANCEL)}</button>
+                </form>
+            </Show>
         </li>
     }
 }
@@ -82,12 +113,14 @@ pub fn Detail(id: String) -> impl IntoView {
     let title = move |e: web_sys::Event| {
         let t = event_target_value(&e);
         spawn(async move {
-            if let Some(m) = c.check(call::<Meeting>("rename", args! { id: id.get_value(), title: t }).await) {
-                meeting.set(Some(m));
-                c.changed.update(|n| *n += 1);
+            c.check(call::<Meeting>("rename", args! { id: id.get_value(), title: t }).await);
+            if let Some(m) = c.check(call::<Meeting>("meeting", args! { id: id.get_value() }).await) {
+                let _ = meeting.try_set(Some(m));
             }
+            c.changed.update(|n| *n += 1);
         });
     };
+    let heading = NodeRef::<leptos::html::Input>::new();
     let write = move |_| {
         spawn(async move {
             if let Some(m) = c.track::<Meeting>("write", "write_down", args! { id: id.get_value() }).await {
@@ -118,7 +151,8 @@ pub fn Detail(id: String) -> impl IntoView {
         <button class="plain back" on:click=move |_| c.go(Page::Meetings)><Icon name="back"/>{move || c.t(MEETINGS)}</button>
         <Show when=move || meeting.with(|m| m.is_some())>
             <header class="head">
-                <input class="title" type="text" dir="auto" aria-label=move || c.t(TITLE) prop:value=move || meeting.get().map(|m| m.title) on:change=title/>
+                <input class="title" type="text" dir="auto" maxlength="200" node_ref=heading aria-label=move || c.t(TITLE) prop:value=move || meeting.get().map(|m| m.title) on:change=title/>
+                <button class="round" aria-label=move || c.t(RENAME) title=move || c.t(RENAME) on:click=move |_| if let Some(i) = heading.get_untracked() { let _ = i.focus(); i.select(); }><Icon name="pen"/></button>
                 <small>{move || meeting.get().map(|m| format!("{} · {} · {}", moment(m.at, c.lang.get()), clock(m.seconds), platform_name(c, m.platform)))}</small>
             </header>
             {move || file.get().filter(|_| !unplayable.get()).map(|f| {
@@ -137,6 +171,25 @@ pub fn Detail(id: String) -> impl IntoView {
                         }>
                             <option value="" selected disabled>{move || c.t(EXPORT)}</option>
                             {EXPORTS.map(|k| view! { <option value=k>{k.to_uppercase()}</option> }).collect_view()}
+                        </select>
+                    </label>
+                </Show>
+                <Show when=move || file.get().is_some() || !lines.with(|l| l.is_empty())>
+                    <label class="menu"><Icon name="share"/>
+                        <select aria-label=move || c.t(SHARE) on:change=move |e| {
+                            let (what, list) = (event_target_value(&e), event_target::<web_sys::HtmlElement>(&e));
+                            let r = list.get_bounding_client_rect();
+                            list.first_again();
+                            spawn(async move {
+                                if c.check(call::<bool>("share", args! { id: id.get_value(), what: what, spot: [r.x(), r.y(), r.width(), r.height()] }).await) == Some(false) {
+                                    c.say(SHARE_FOLDER);
+                                }
+                            });
+                        }>
+                            <option value="" selected disabled>{move || c.t(SHARE)}</option>
+                            <Show when=move || file.get().is_some()><option value="recording">{move || c.t(SHARE_RECORDING)}</option></Show>
+                            <Show when=move || !lines.with(|l| l.is_empty())><option value="text">{move || c.t(S_TEXT)}</option></Show>
+                            <Show when=move || file.get().is_some() && !lines.with(|l| l.is_empty())><option value="both">{move || c.t(SHARE_BOTH)}</option></Show>
                         </select>
                     </label>
                 </Show>

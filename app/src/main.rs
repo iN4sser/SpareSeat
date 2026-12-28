@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 //! The desktop app: connects the interface to the engine.
+mod share;
 mod update;
 
 use base64::Engine;
@@ -281,8 +282,30 @@ async fn meeting(app: AppHandle, id: String) -> Result<Meeting> {
     Ok(m)
 }
 #[tauri::command]
-fn rename(state: State<App>, id: String, title: String) -> Result<Meeting> {
-    library::rename(&id, &title, &state.get().settings)
+async fn rename(app: AppHandle, id: String, title: String) -> Result<Meeting> {
+    let s = app.state::<App>().get().settings.clone();
+    blocking(move || library::rename(&id, &title, &s)).await
+}
+/// Hands the recording, the text or both to another app. False when the folder opened instead.
+#[tauri::command]
+async fn share(window: tauri::WebviewWindow, id: String, what: String, spot: share::Spot) -> Result<bool> {
+    let m = library::get(&id)?;
+    let stamps = window.state::<App>().get().settings.stamps;
+    blocking(move || {
+        let mut files = vec![];
+        if what != "text" {
+            files.push(m.video.iter().chain(&m.sound).map(PathBuf::from).find(|f| f.is_file()).ok_or("missing-file")?);
+        }
+        if what != "recording" {
+            files.push(export::write(&m, "txt", stamps)?);
+        }
+        if share::share(&window, m.title, files.clone(), spot)? {
+            return Ok(true);
+        }
+        window.opener().reveal_items_in_dir(files).map_err(|_| "unknown")?;
+        Ok(false)
+    })
+    .await
 }
 #[tauri::command]
 fn edit(state: State<App>, id: String, index: usize, who: String, text: String, everywhere: bool) -> Result<Meeting> {
@@ -442,7 +465,7 @@ fn main() {
         .manage(update::Pending::default())
         .invoke_handler(tauri::generate_handler![
             begin, save_settings, reset_settings, join, record_screen, which, order, add_plan, remove_plan, meetings, meeting, rename,
-            edit, delete, write_down, import, export_as, copy, play, open_folder, pick_folder, pick_browser, pick_picture, remove_picture,
+            share, edit, delete, write_down, import, export_as, copy, play, open_folder, pick_folder, pick_browser, pick_picture, remove_picture,
             install_model, remove_model, cancel, sign_in, sign_out, open_site, update::check_update, update::install_update
         ])
         .setup(|app| {

@@ -455,6 +455,7 @@ impl Run {
             if let Some(m) = self.meeting.as_mut().filter(|_| now - self.kept > 20.) {
                 self.kept = now;
                 m.turns = voices.turns.clone();
+                library::follow(m);
                 let _ = library::save(m);
             }
         }
@@ -480,6 +481,7 @@ impl Run {
         if let Some(w) = self.wav.take() {
             let _ = w.finalize();
         }
+        library::follow(&mut m);
         m.seconds = self.now() as u32;
         m.trouble = error.or(m.trouble);
         if let Some(v) = m.video.clone().filter(|v| v.ends_with(".webm")) {
@@ -508,6 +510,7 @@ impl Run {
                 Err(e) => m.trouble = Some(e),
             }
         }
+        library::follow(&mut m);
         m.lines = self.lines.lock().unwrap().clone();
         m.lines.sort_by(|a, b| a.start.total_cmp(&b.start));
         if m.lines.is_empty() && self.s.transcribe && m.trouble.is_none() {

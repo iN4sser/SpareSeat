@@ -167,5 +167,12 @@ async fn joins_records_and_leaves() {
             assert!(Path::new(&m.folder).join(format!("{}.vtt", m.stem)).exists());
         }
         assert_eq!(library::get(&m.id).unwrap(), m);
+        // A new name goes to the files and the folder too.
+        let new = library::rename(&m.id, &format!("  Plan: the  new {path} "), &s).unwrap();
+        assert_eq!(new.title, format!("Plan: the new {path}"));
+        assert!(new.stem.ends_with(&format!("Plan the new {path}")) && new.folder.ends_with(&new.stem), "{new:?}");
+        assert!(Path::new(new.video.as_ref().unwrap()).is_file() && !Path::new(&file).exists() && !Path::new(&m.folder).exists());
+        assert_eq!(Path::new(&new.folder).join(format!("{}.vtt", new.stem)).exists(), !m.lines.is_empty());
+        assert_eq!(library::get(&m.id).unwrap(), new);
     }
 }

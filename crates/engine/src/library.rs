@@ -56,15 +56,68 @@ pub fn new(s: &Settings, title: &str, platform: Platform) -> Meeting {
         trouble: None,
     }
 }
+/// Gives a meeting and its files another name.
 pub fn rename(id: &str, title: &str, s: &Settings) -> Result<Meeting> {
     let mut m = get(id)?;
-    let title = title.trim();
-    if !title.is_empty() {
-        m.title = title.chars().take(200).collect();
-        save(&m)?;
-        refresh(&m, s)?;
+    let title: String = title.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(200).collect();
+    if title.is_empty() || title == m.title {
+        return Ok(m);
     }
-    Ok(m)
+    m.title = title;
+    save(&m)?;
+    // Files that are still being recorded stay where they are.
+    let moved = if m.seconds > 0 { move_files(&mut m, s) } else { Ok(()) };
+    save(&m)?;
+    refresh(&m, s)?;
+    moved.map(|_| m)
+}
+/// The files and the meeting's own folder follow the title. Either all of them move or none.
+fn move_files(m: &mut Meeting, s: &Settings) -> Result<()> {
+    let old = PathBuf::from(&m.folder);
+    let own = old.file_name().is_some_and(|n| n.to_string_lossy() == m.stem);
+    let Some(at) = chrono::DateTime::from_timestamp(m.at, 0) else { return Ok(()) };
+    let name = export::name(s, &m.title, m.platform.name(), at.with_timezone(&chrono::Local));
+    let Some(base) = (if own { old.parent() } else { Some(&*old) }).filter(|_| name != m.stem && old.exists()) else { return Ok(()) };
+    let stem = export::free(base, own, name);
+    let new = if own { base.join(&stem) } else { old.clone() };
+    let shift = |a: &Path, b: &Path| crate::settings::patient(a, || std::fs::rename(a, b)).map_err(|_| String::from("files-in-use"));
+    if own {
+        shift(&old, &new)?;
+    }
+    // Only files that carry this meeting's name.
+    let files: Vec<(PathBuf, PathBuf)> = std::fs::read_dir(&new)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.path())
+        .filter(|f| f.is_file() && f.file_stem().is_some_and(|n| n.to_string_lossy() == m.stem))
+        .map(|f| (f.clone(), new.join(f.extension().map_or(stem.clone(), |e| format!("{stem}.{}", e.to_string_lossy())))))
+        .collect();
+    for (i, (a, b)) in files.iter().enumerate() {
+        if let Err(e) = shift(a, b) {
+            for (a, b) in &files[..i] {
+                let _ = std::fs::rename(b, a);
+            }
+            if own {
+                let _ = std::fs::rename(&new, &old);
+            }
+            return Err(e);
+        }
+    }
+    if let Some(v) = m.video.as_ref().map(PathBuf::from).filter(|v| v.parent() == Some(&old))
+        && let Some((_, to)) = files.iter().find(|f| f.0.file_name() == v.file_name())
+    {
+        m.video = Some(to.to_string_lossy().into_owned());
+    }
+    m.folder = new.to_string_lossy().into_owned();
+    m.stem = stem;
+    Ok(())
+}
+/// Takes over a new name that the person gave while this meeting was being worked on.
+pub fn follow(m: &mut Meeting) {
+    if let Ok(now) = get(&m.id) {
+        (m.title, m.folder, m.stem, m.video) = (now.title, now.folder, now.stem, now.video);
+    }
 }
 /// Corrects one line. An empty text removes it. A new name can go to every line of that speaker.
 pub fn edit(id: &str, index: usize, who: &str, words: &str, everywhere: bool, s: &Settings) -> Result<Meeting> {
@@ -161,6 +214,7 @@ pub fn write_down(id: &str, s: &Settings, task: &Task) -> Result<Meeting> {
     }
     m.spoken = writer.finish()?;
     m.lines = std::mem::take(&mut lines.lock().unwrap());
+    follow(&mut m);
     m.trouble = m.lines.is_empty().then(|| "no-speech".into());
     save(&m)?;
     export::all(&m, s)?;
