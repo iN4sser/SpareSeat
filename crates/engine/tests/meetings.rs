@@ -4,7 +4,7 @@
 use axum::{Router, extract::State, routing::{get, post}};
 use spareseat_engine::{browser, library, link::Invite, models, picture, session::*, settings, sound};
 use spareseat_shared::*;
-use std::{path::Path, process::Command, sync::{Arc, Mutex}, time::Duration};
+use std::{path::Path, process::Command, sync::{Arc, Mutex}, time::{Duration, Instant}};
 
 type Notes = Arc<Mutex<Vec<String>>>;
 const PAGES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/pages/");
@@ -48,6 +48,43 @@ async fn attend(s: &Settings, platform: Platform, url: String, passcode: &str) -
         Err("nothing".into())
     });
     Ok((end.await.map_err(|_| "too long")??, phases, people))
+}
+
+/// The speech engine once came without the compiler's speed settings on Windows, and only in the released app.
+#[test]
+#[ignore = "downloads a model"]
+fn writes_fast_and_stops_at_once() {
+    use spareseat_engine::hear::{Piece, Way, Writer, mix};
+    if models::ready("tiny").is_none() {
+        models::download("tiny", &spareseat_engine::Task::new(|_| {})).unwrap();
+    }
+    let (model, mut data) = (models::ready("tiny").unwrap(), vec![]);
+    sound::read_wav(&Path::new(PAGES).join("speech.wav"), |b, c, _| {
+        data.extend(mix(b, c as usize));
+        Ok(())
+    })
+    .unwrap();
+    let write = |pieces: u64| {
+        let mut w = Writer::start(&model, Way { live: true, ..Way::new(&Settings::default()) }, |a, b, t| println!("  [{a:.1}-{b:.1}] {t}"));
+        w.add((0..pieces).map(|n| Piece { start: n * 30 * 16000, data: data.clone() }).collect());
+        w.close();
+        w
+    };
+    let time = Instant::now();
+    assert_eq!(write(1).finish().unwrap(), "en");
+    println!("one piece: {:.1} s", time.elapsed().as_secs_f32());
+    // A Mac at GitHub has no graphics chip to speak of and prepares it for most of a minute.
+    assert!(cfg!(target_os = "macos") || time.elapsed() < Duration::from_secs(12));
+    let mut w = write(40);
+    std::thread::sleep(Duration::from_millis(1500));
+    let time = Instant::now();
+    w.stop();
+    while !w.done() {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert_eq!(w.finish().unwrap_err(), "cancelled");
+    println!("stopped after {:.1} s", time.elapsed().as_secs_f32());
+    assert!(time.elapsed() < Duration::from_secs(3));
 }
 
 #[tokio::test(flavor = "multi_thread")]

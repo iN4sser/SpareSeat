@@ -10,6 +10,7 @@ use std::{
         mpsc,
     },
     thread::JoinHandle,
+    time::{Duration, Instant},
 };
 use whisper_rs::{FullParams, SamplingStrategy, WhisperContext, WhisperContextParameters};
 
@@ -161,13 +162,15 @@ pub struct Way {
     pub translate: bool,
     pub threads: i32,
     pub hints: String,
+    /// The meeting is going on, so catching up matters more than the last bit of care.
+    pub live: bool,
 }
 impl Way {
     pub fn new(s: &Settings) -> Self {
         let cores = std::thread::available_parallelism().map_or(4, |n| n.get()) as i32;
         // Leaves room for the meeting itself.
         let threads = if s.threads > 0 { s.threads as i32 } else { (cores * 3 / 4).clamp(1, 12) };
-        Way { spoken: s.spoken.clone(), translate: s.translate, threads, hints: s.hints.clone() }
+        Way { spoken: s.spoken.clone(), translate: s.translate, threads, hints: s.hints.clone(), live: false }
     }
 }
 
@@ -176,7 +179,8 @@ pub struct Writer {
     pieces: Option<mpsc::Sender<Piece>>,
     /// Milliseconds of speech that still wait.
     behind: Arc<AtomicU32>,
-    pub stop: Arc<AtomicBool>,
+    stop: Arc<AtomicBool>,
+    stopped: Option<Instant>,
     thread: Option<JoinHandle<Result<String>>>,
 }
 impl Writer {
@@ -191,6 +195,8 @@ impl Writer {
             let mut state = context.create_state().map_err(|_| "model")?;
             let (mut heard, mut last, mut waiting) = (Vec::<(String, f32)>::new(), Vec::<String>::new(), None);
             let mut failed = false;
+            // Finding the language takes as long as the rest, so what is known serves for a few pieces.
+            let mut known = (String::new(), 0);
             while let Some(mut p) = waiting.take().or_else(|| rx.recv().ok()) {
                 // Several short pieces cost as much as one long one, so what waits is joined.
                 while let Ok(next) = rx.try_recv() {
@@ -209,9 +215,11 @@ impl Writer {
                 let begin = p.start as f32 / RATE as f32;
                 // Whisper refuses sound shorter than a second.
                 p.data.resize(p.data.len().max(RATE as usize * 11 / 10), 0.);
-                let mut f = FullParams::new(SamplingStrategy::BeamSearch { beam_size: 5, patience: -1. });
+                let hurry = late.load(Relaxed) as f32 > (length + 20.) * 1000.;
+                let mut f = FullParams::new(if way.live && hurry { SamplingStrategy::Greedy { best_of: 1 } } else { SamplingStrategy::BeamSearch { beam_size: 5, patience: -1. } });
                 f.set_n_threads(way.threads);
-                f.set_language(Some(&way.spoken));
+                let reuse = way.spoken == "auto" && hurry && (1..6).contains(&known.1);
+                f.set_language(Some(if reuse { &known.0 } else { &way.spoken }));
                 f.set_translate(way.translate);
                 f.set_no_context(true);
                 f.set_suppress_nst(true);
@@ -230,11 +238,15 @@ impl Writer {
                 }
                 let done = state.full(f, &p.data);
                 late.fetch_sub(late.load(Relaxed).min((length * 1000.) as u32), Relaxed);
+                if end.load(Relaxed) {
+                    return Err("cancelled".into());
+                }
                 if done.is_err() {
                     failed = true;
                     continue;
                 }
                 if let Some(l) = whisper_rs::get_lang_str(state.full_lang_id_from_state()) {
+                    known = (l.to_owned(), if reuse { known.1 + 1 } else { 1 });
                     match heard.iter_mut().find(|h| h.0 == l) {
                         Some(h) => h.1 += length,
                         None => heard.push((l.into(), length)),
@@ -259,7 +271,7 @@ impl Writer {
             }
             Ok(heard.into_iter().max_by(|a, b| a.1.total_cmp(&b.1)).map(|h| h.0).unwrap_or_default())
         });
-        Writer { pieces: Some(tx), behind, stop, thread: Some(thread) }
+        Writer { pieces: Some(tx), behind, stop, stopped: None, thread: Some(thread) }
     }
     pub fn add(&self, pieces: Vec<Piece>) {
         for p in pieces {
@@ -276,12 +288,22 @@ impl Writer {
     pub fn close(&mut self) {
         self.pieces = None;
     }
+    /// Keeps the lines there are.
+    pub fn stop(&mut self) {
+        self.stop.store(true, Relaxed);
+        self.stopped.get_or_insert_with(Instant::now);
+    }
+    /// Loading a model and finding the language cannot be broken off, so a stop waits only two seconds.
+    /// The thread then ends by itself and writes nothing more.
     pub fn done(&self) -> bool {
-        self.thread.as_ref().is_none_or(|t| t.is_finished())
+        self.stopped.is_some_and(|s| s.elapsed() > Duration::from_secs(2)) || self.thread.as_ref().is_none_or(|t| t.is_finished())
     }
     /// Waits for the last line. Returns the language that was spoken most.
     pub fn finish(mut self) -> Result<String> {
         self.close();
+        if self.stopped.is_some() {
+            return Err("cancelled".into());
+        }
         self.thread.take().map_or(Err("unknown".into()), |t| t.join().map_err(|_| "unknown".to_owned())?)
     }
 }

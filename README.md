@@ -107,6 +107,13 @@ cargo tauri dev      # try it
 cargo tauri build --config tauri.trial.json    # make an installer
 ```
 
+On Windows, set these two first in PowerShell, or the text will be written very slowly:
+
+```powershell
+$env:CMAKE_C_FLAGS_RELEASE = '/MD /O2 /Ob2 /DNDEBUG'
+$env:CMAKE_CXX_FLAGS_RELEASE = '/MD /O2 /Ob2 /DNDEBUG'
+```
+
 | Folder | What is in it |
 | --- | --- |
 | `app` | The window, its commands and the updater (Tauri) |
@@ -118,7 +125,7 @@ cargo tauri build --config tauri.trial.json    # make an installer
 `cargo test` runs the quick tests. This one sends the guest to practice meetings in a real browser:
 
 ```sh
-SPARESEAT_HOME=/tmp/spareseat cargo test -p spareseat-engine --test meetings -- --ignored --nocapture
+SPARESEAT_HOME=/tmp/spareseat cargo test --release -p spareseat-engine --test meetings -- --ignored --nocapture --test-threads 1
 ```
 
 To publish a version, change it in `Cargo.toml`, add a section to `CHANGELOG.md`, and run the *Release* workflow with the box ticked.

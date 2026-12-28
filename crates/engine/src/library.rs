@@ -3,7 +3,7 @@ use crate::{Result, Task, export, hear, models, settings, sound, token};
 use spareseat_shared::{Line, Meeting, Platform, Settings, Source};
 use std::{
     path::{Path, PathBuf},
-    sync::{Arc, Mutex, atomic::Ordering::Relaxed},
+    sync::{Arc, Mutex},
     time::Duration,
 };
 
@@ -128,7 +128,7 @@ pub fn write_down(id: &str, s: &Settings, task: &Task) -> Result<Meeting> {
         task.check()
     });
     if let Err(e) = read {
-        writer.stop.store(true, Relaxed);
+        writer.stop();
         return Err(e);
     }
     cutter.finish(&mut pieces);
@@ -137,7 +137,7 @@ pub fn write_down(id: &str, s: &Settings, task: &Task) -> Result<Meeting> {
     writer.close();
     while !writer.done() {
         if task.check().is_err() {
-            writer.stop.store(true, Relaxed);
+            writer.stop();
         }
         task.progress(1. - writer.behind() as f32 / total.max(1.));
         std::thread::sleep(Duration::from_millis(150));

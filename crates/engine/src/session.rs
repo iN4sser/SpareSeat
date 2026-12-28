@@ -11,7 +11,7 @@ use spareseat_shared::{Keep, Lang, Line, Live, Meeting, Phase, Platform, Setting
 use std::{
     io::Write,
     path::Path,
-    sync::{Arc, Mutex, atomic::Ordering::Relaxed},
+    sync::{Arc, Mutex},
     time::{Duration, Instant},
 };
 use tokio::sync::mpsc;
@@ -379,7 +379,7 @@ impl Run {
             match models::ready(&self.s.model) {
                 Some(model) => {
                     let (lines, voices, on) = (self.lines.clone(), self.voices.clone(), self.on.clone());
-                    self.writer = Some(hear::Writer::start(&model, hear::Way::new(&self.s), move |a, b, text| {
+                    self.writer = Some(hear::Writer::start(&model, hear::Way { live: true, ..hear::Way::new(&self.s) }, move |a, b, text| {
                         let line = Line { start: a, end: b, who: voices.lock().unwrap().who(a, b), text };
                         lines.lock().unwrap().push(line.clone());
                         on(Event::Line(line));
@@ -465,7 +465,7 @@ impl Run {
                 (self.on)(Event::Live(Live { seconds: m.seconds, ..self.live.clone() }));
                 // A second press on Stop keeps the lines there are.
                 if let Ok(Some(Cmd::Stop)) = tokio::time::timeout(Duration::from_millis(400), self.cmds.recv()).await {
-                    w.stop.store(true, Relaxed);
+                    w.stop();
                 }
             }
             match w.finish() {
