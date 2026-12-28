@@ -18,20 +18,30 @@ pub fn set(from: &Path) -> Result<()> {
     let turn = decoder.orientation().map_err(|_| "picture")?;
     let mut img = DynamicImage::from_decoder(decoder).map_err(|_| "picture")?;
     img.apply_orientation(turn);
-    std::fs::create_dir_all(settings::data_dir()).map_err(|_| "save")?;
-    img.resize_to_fill(512, 512, FilterType::Lanczos3).to_rgba8().save(file()).map_err(|_| "save".into())
+    let (dir, to) = (settings::data_dir(), file());
+    std::fs::create_dir_all(&dir).map_err(|e| settings::lost(&dir, e))?;
+    let img = img.resize_to_fill(512, 512, FilterType::Lanczos3).to_rgba8();
+    settings::patient(&to, || {
+        let mut out = std::io::BufWriter::new(std::fs::File::create(&to)?);
+        img.write_to(&mut out, image::ImageFormat::Png).map_err(std::io::Error::other)?;
+        out.flush()
+    })
 }
 pub fn remove() -> Result<()> {
-    if file().exists() { std::fs::remove_file(file()).map_err(|_| "save".into()) } else { Ok(()) }
+    let f = file();
+    if f.exists() { settings::patient(&f, || std::fs::remove_file(&f)) } else { Ok(()) }
 }
 
 const W: u32 = 1280;
 const H: u32 = 720;
 /// Writes the picture as a camera film: the face in a circle, with a red recording light beside it.
 pub fn camera(to: &Path) -> Result<()> {
+    if let Some(dir) = to.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| settings::lost(dir, e))?;
+    }
     let own = image::open(file()).map(|i| i.to_rgba8()).ok();
     let img = compose(own);
-    let mut out = std::io::BufWriter::new(std::fs::File::create(to).map_err(|_| "save")?);
+    let mut out = std::io::BufWriter::new(settings::patient(to, || std::fs::File::create(to))?);
     let mut frame = Vec::with_capacity((W * H * 3 / 2) as usize);
     let part = |p: &Rgb<u8>, k: [f32; 3], base: f32| (k[0] * p[0] as f32 + k[1] * p[1] as f32 + k[2] * p[2] as f32 + base).round().clamp(0., 255.) as u8;
     frame.extend(img.pixels().map(|p| part(p, [0.2568, 0.5041, 0.0979], 16.)));
@@ -50,7 +60,7 @@ pub fn camera(to: &Path) -> Result<()> {
         }
         out.flush()
     };
-    write().map_err(|_| "save".into())
+    write().map_err(|e| settings::lost(to, e))
 }
 fn compose(own: Option<RgbaImage>) -> RgbImage {
     const BACK: [f32; 3] = [13., 30., 48.];
@@ -93,9 +103,11 @@ fn compose(own: Option<RgbaImage>) -> RgbImage {
 mod tests {
     #[test]
     fn film_has_the_right_size() {
-        let f = tempfile::NamedTempFile::new().unwrap();
-        super::camera(f.path()).unwrap();
+        // On the first day the folder is not there yet.
+        let dir = tempfile::tempdir().unwrap();
+        let f = dir.path().join("SpareSeat").join("camera.y4m");
+        super::camera(&f).unwrap();
         let head = "YUV4MPEG2 W1280 H720 F5:1 Ip A1:1 C420jpeg\n".len();
-        assert_eq!(f.path().metadata().unwrap().len() as usize, head + 2 * (6 + 1280 * 720 * 3 / 2));
+        assert_eq!(f.metadata().unwrap().len() as usize, head + 2 * (6 + 1280 * 720 * 3 / 2));
     }
 }

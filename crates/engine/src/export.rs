@@ -1,5 +1,5 @@
 //! Transcript files.
-use crate::Result;
+use crate::{Result, settings::{lost, patient}};
 use spareseat_shared::{Line, Meeting, Settings};
 use std::path::{Path, PathBuf};
 
@@ -70,8 +70,9 @@ pub fn text(m: &Meeting, kind: &str, stamps: bool) -> Result<String> {
 }
 pub fn write(m: &Meeting, kind: &str, stamps: bool) -> Result<PathBuf> {
     let file = Path::new(&m.folder).join(format!("{}.{kind}", m.stem));
-    std::fs::create_dir_all(&m.folder).map_err(|_| "save")?;
-    std::fs::write(&file, text(m, kind, stamps)?).map_err(|_| "save")?;
+    std::fs::create_dir_all(&m.folder).map_err(|e| lost(Path::new(&m.folder), e))?;
+    let text = text(m, kind, stamps)?;
+    patient(&file, || std::fs::write(&file, &text))?;
     Ok(file)
 }
 /// Writes every file that the settings ask for.

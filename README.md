@@ -27,7 +27,7 @@ All of them are on the [releases page](https://github.com/iN4sser/SpareSeat/rele
 
 ## Start in two minutes
 
-1. Open SpareSeat, name your guest and download a speech model. You do this once.
+1. Open SpareSeat, download the speech model it suggests and name your guest. You do this once.
 2. Paste the meeting link and press **Join and record**.
 3. Let the guest in when it knocks. The words appear while people talk.
 4. Press **Stop and leave**, or just end the meeting. The files are in *Documents/SpareSeat*.

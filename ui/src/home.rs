@@ -133,6 +133,41 @@ fn Send() -> impl IntoView {
     }
 }
 
+/// The first start: which model turns speech into text.
+#[component]
+pub fn Welcome() -> impl IntoView {
+    let c = ctx();
+    let chosen = RwSignal::new(c.models.get_untracked().into_iter().find(|m| m.advised).map(|m| m.id).unwrap_or_default());
+    let loading = Memo::new(move |_| c.tasks.with(|t| t.contains_key(&chosen.get())));
+    let leave = move || c.change(|s| s.welcomed = true);
+    view! {
+        <main class="welcome">
+            <div class="ours"><Seat/></div>
+            <h1>{move || c.t(WELCOME)}</h1>
+            <p>{move || c.t(WELCOME_SUB)}</p>
+            <ul class="models" role="radiogroup" aria-label=move || c.t(MODEL)>
+                {move || c.models.get().into_iter().map(|m| {
+                    let (name, about) = text::model(&m.id);
+                    let id = StoredValue::new(m.id);
+                    let on = move || chosen.get() == id.get_value();
+                    view! {
+                        <li class:on=on><label>
+                            <input type="radio" name="model" prop:checked=on disabled=move || loading.get() on:change=move |_| chosen.set(id.get_value())/>
+                            <span class="words"><span><b>{move || c.t(name)}</b>{m.advised.then(|| view! { <em>{move || c.t(ADVISED)}</em> })}</span><small>{move || c.t(about)}</small></span>
+                            <span class="num" dir="ltr">{size(m.bytes)}</span>
+                        </label></li>
+                    }
+                }).collect_view()}
+            </ul>
+            <Show when=move || loading.get()><Progress id=chosen.get_untracked()/></Show>
+            <div class="buttons">
+                <Show when=move || !loading.get()><button class="primary" on:click=move |_| c.install(chosen.get_untracked())>{move || c.t(DOWNLOAD)}</button></Show>
+                <button on:click=move |_| leave()>{move || c.t(if loading.get() { GO_ON } else { NOT_NOW })}</button>
+            </div>
+        </main>
+    }
+}
+
 /// What is still missing before the first meeting.
 #[component]
 fn Ready() -> impl IntoView {
@@ -141,7 +176,12 @@ fn Ready() -> impl IntoView {
     let no_name = Memo::new(move |_| c.settings.get().name.is_empty());
     let no_model = Memo::new(move |_| c.settings.get().transcribe && c.settings.get().source == Source::Computer && !c.ready());
     let no_browser = Memo::new(move |_| c.browsers.get().is_empty() && c.settings.get().browser.is_empty());
-    let best = move || c.models.get().into_iter().find(|m| m.advised);
+    // The one on its way, or the one that suits this computer.
+    let best = move || {
+        let list = c.models.get();
+        let coming = list.iter().find(|m| c.tasks.with(|t| t.contains_key(&m.id)));
+        coming.or(list.iter().find(|m| m.advised)).cloned()
+    };
     view! {
         <Show when=move || no_name.get() || no_model.get() || no_browser.get()>
             <section class="ready">

@@ -57,3 +57,11 @@ jobs:
         run: |
           test="cargo test -p spareseat-engine --test meetings -- --ignored --nocapture"
           if [ "$RUNNER_OS" = Linux ]; then xvfb-run $test; else $test; fi
+      # Many people on Windows have only Edge.
+      - name: Send the guest with Edge
+        if: runner.os == 'Windows'
+        shell: bash
+        env:
+          SPARESEAT_TEST_BROWSER: Microsoft Edge
+          ONLY: meet
+        run: cargo test -p spareseat-engine --test meetings -- --ignored --nocapture

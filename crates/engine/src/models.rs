@@ -43,7 +43,7 @@ pub fn download(id: &str, task: &Task) -> Result<()> {
     let (_, size, sha) = LIST.iter().find(|m| m.0 == id).ok_or("model")?;
     let to = file(id).ok_or("model")?;
     let dir = to.parent().ok_or("save")?;
-    std::fs::create_dir_all(dir).map_err(|_| "save")?;
+    std::fs::create_dir_all(dir).map_err(|e| settings::lost(dir, e))?;
     use ureq::tls::{RootCerts, TlsConfig};
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .timeout_connect(Some(Duration::from_secs(15)))
@@ -54,7 +54,7 @@ pub fn download(id: &str, task: &Task) -> Result<()> {
         .into();
     let mut r = agent.get(format!("{BASE}ggml-{id}.bin")).call().map_err(|_| "network")?;
     let mut body = r.body_mut().with_config().limit(4 << 30).reader();
-    let mut tmp = tempfile::NamedTempFile::new_in(dir).map_err(|_| "save")?;
+    let mut tmp = tempfile::NamedTempFile::new_in(dir).map_err(|e| settings::lost(dir, e))?;
     let (mut hash, mut done, mut buf) = (Sha1::new(), 0u64, vec![0; 1 << 17]);
     loop {
         task.check()?;
@@ -71,11 +71,11 @@ pub fn download(id: &str, task: &Task) -> Result<()> {
     if got != *sha {
         return Err("checksum".into());
     }
-    tmp.persist(to).map(drop).map_err(|_| "save".into())
+    settings::place(tmp, &to)
 }
 pub fn remove(id: &str) -> Result<()> {
     match ready(id) {
-        Some(f) => std::fs::remove_file(f).map_err(|_| "save".into()),
+        Some(f) => settings::patient(&f, || std::fs::remove_file(&f)),
         None => Ok(()),
     }
 }

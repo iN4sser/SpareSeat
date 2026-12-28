@@ -91,6 +91,11 @@ fn Root() -> impl IntoView {
             let _ = e.set_attribute("data-theme", &theme);
         }
     });
+    // On the first start the speech model comes first. A meeting that is due does not wait for it.
+    let first = Memo::new(move |_| {
+        let s = c.settings.get();
+        loaded.get() && !s.welcomed && !c.busy() && s.transcribe && s.source == Source::Computer && !c.models.with(|m| m.iter().any(|m| m.ready))
+    });
     let nav = move |page: Page, icon: &'static str, label: Tx| {
         let p = page.clone();
         let on = move || match (&page, c.page.get()) {
@@ -105,7 +110,8 @@ fn Root() -> impl IntoView {
         }
     };
     view! {
-        <Show when=move || loaded.get()>
+        <Show when=move || first.get()><home::Welcome/></Show>
+        <Show when=move || loaded.get() && !first.get()>
             <div class="app">
                 <nav class="side">
                     <div class="brand"><parts::Seat/><b>"SpareSeat"</b></div>

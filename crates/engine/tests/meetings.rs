@@ -1,4 +1,5 @@
 //! Sends the guest to practice meetings in a real browser. Needs Chrome, Edge or Chromium.
+//! SPARESEAT_TEST_BROWSER is the name or the path of the browser to use, and ONLY picks one of the meetings.
 //! With SPARESEAT_TEST_MODEL=tiny that model is downloaded and the words are checked too.
 use axum::{Router, extract::State, routing::{get, post}};
 use spareseat_engine::{browser, library, link::Invite, models, picture, session::*, settings, sound};
@@ -62,7 +63,10 @@ async fn joins_records_and_leaves() {
         models::download(&model, &spareseat_engine::Task::new(|_| {})).unwrap();
     }
     let hears = !model.is_empty();
-    let base = Settings { name: "Nora's notes".into(), folder: out.to_string_lossy().into(), height: 720, model, exports: vec!["txt".into(), "vtt".into()], ..settings::load() };
+    let wanted = std::env::var("SPARESEAT_TEST_BROWSER").unwrap_or_default();
+    let browser = browser::find().into_iter().find(|b| b.name == wanted).map_or(wanted, |b| b.path);
+    println!("with {browser:?}");
+    let base = Settings { browser, name: "Nora's notes".into(), folder: out.to_string_lossy().into(), height: 720, model, exports: vec!["txt".into(), "vtt".into()], ..settings::load() };
     let only = std::env::var("ONLY").unwrap_or_default();
     for (platform, path, keep, format, source) in [
         (Platform::Meet, "meet", Keep::Video, "mp4", Source::Computer),

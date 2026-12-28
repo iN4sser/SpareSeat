@@ -484,8 +484,8 @@ impl Run {
             let _ = std::fs::remove_file(library::sound_file(&m.id));
             m.sound = None;
         }
-        if library::save(&m).and(export::all(&m, &self.s)).is_err() {
-            m.trouble = Some("save".into());
+        if let Err(e) = library::save(&m).and(export::all(&m, &self.s)) {
+            m.trouble = Some(e);
         }
         (self.on)(Event::Done(Box::new(m)));
     }

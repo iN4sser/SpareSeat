@@ -1,5 +1,5 @@
 //! Sound files: reading any recording, and making recordings easy to seek in.
-use crate::{Result, Task};
+use crate::{Result, Task, settings::{lost, patient}};
 use std::{
     fs::File,
     io::{BufReader, BufWriter, Read, Seek, SeekFrom, Write},
@@ -12,10 +12,10 @@ pub type Wav = hound::WavWriter<BufWriter<File>>;
 
 pub fn wav(file: &Path, channels: u16) -> Result<Wav> {
     if let Some(d) = file.parent() {
-        std::fs::create_dir_all(d).map_err(|_| "save")?;
+        std::fs::create_dir_all(d).map_err(|e| lost(d, e))?;
     }
     let spec = hound::WavSpec { channels, sample_rate: RATE, bits_per_sample: 16, sample_format: hound::SampleFormat::Int };
-    hound::WavWriter::create(file, spec).map_err(|_| "save".into())
+    hound::WavWriter::create(file, spec).map_err(|e| lost(file, e))
 }
 /// Reads a WAV of ours in blocks of about a second. Several channels are kept side by side.
 pub fn read_wav(file: &Path, mut each: impl FnMut(&[i16], u16, f32) -> Result<()>) -> Result<()> {
@@ -80,13 +80,13 @@ pub fn convert(from: &Path, to: &Path, task: &Task) -> Result<f32> {
                 written += 1;
                 save = out.write_sample((v.clamp(-1., 1.) * 32767.) as i16);
             });
-            save.map_err(|_| "save")?;
+            save.map_err(|_| "disk")?;
         }
         if total > 0 {
             task.progress(seen as f32 / total as f32);
         }
     }
-    out.finalize().map_err(|_| "save")?;
+    out.finalize().map_err(|_| "disk")?;
     if written == 0 { Err("sound".into()) } else { Ok(written as f32 / RATE as f32) }
 }
 /// Brings any rate to 16 kHz by averaging what falls into each new sample.
@@ -142,7 +142,7 @@ pub fn add_length(file: &Path, seconds: f32) -> Result<()> {
         tmp.persist(file).map_err(|e| e.error)?;
         Ok(true)
     };
-    go().map(drop).map_err(|_| "save".into())
+    patient(file, go).map(drop)
 }
 
 #[cfg(test)]

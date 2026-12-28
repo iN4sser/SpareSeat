@@ -5,7 +5,7 @@ pub use spareseat_shared::Browser;
 use std::{
     path::{Path, PathBuf},
     process::Stdio,
-    time::Duration,
+    time::{Duration, Instant},
 };
 use tokio::process::{Child, Command};
 
@@ -64,7 +64,7 @@ fn profile(browser: &Path, name: &str) -> PathBuf {
 fn command(browser: &Path, profile: &Path) -> Command {
     let mut c = Command::new(browser);
     c.arg(format!("--user-data-dir={}", profile.display()))
-        .args(["--no-first-run", "--no-default-browser-check", "--disable-sync", "--hide-crash-restore-bubble"])
+        .args(["--no-first-run", "--no-default-browser-check", "--disable-sync", "--disable-background-mode", "--hide-crash-restore-bubble"])
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null());
@@ -79,7 +79,7 @@ fn command(browser: &Path, profile: &Path) -> Command {
 pub fn sign_in(wanted: &str, page: &str) -> Result<()> {
     let browser = choose(wanted)?;
     let dir = profile(&browser, "account");
-    std::fs::create_dir_all(&dir).map_err(|_| "save")?;
+    std::fs::create_dir_all(&dir).map_err(|e| settings::lost(&dir, e))?;
     command(&browser, &dir).args(["--new-window", page]).spawn().map(drop).map_err(|_| "browser".into())
 }
 /// Forgets every account and cookie of SpareSeat's own windows.
@@ -113,9 +113,29 @@ pub struct Window {
 }
 impl Window {
     pub async fn open(browser: &Path, look: Look<'_>) -> Result<Window> {
-        let dir = profile(browser, if look.account { "account" } else { "guest" });
-        std::fs::create_dir_all(&dir).map_err(|_| "save")?;
+        if look.account {
+            return Window::with(browser, &look, "account").await;
+        }
+        // A guest has nothing to keep. If a browser that we cannot reach holds its folder, the next one does.
+        let mut last = String::new();
+        for name in ["guest", "guest-2", "guest-3"] {
+            match Window::with(browser, &look, name).await {
+                Err(e) if e.starts_with("browser-open") => last = e,
+                r => return r,
+            }
+        }
+        Err(last)
+    }
+    async fn with(browser: &Path, look: &Look<'_>, name: &str) -> Result<Window> {
+        let dir = profile(browser, name);
+        std::fs::create_dir_all(&dir).map_err(|e| settings::lost(&dir, e))?;
         let port_file = dir.join("DevToolsActivePort");
+        // A window of ours that a crash left behind would keep the new one from opening.
+        if let Some(old) = address(&port_file)
+            && let Ok(Ok(old)) = tokio::time::timeout(Duration::from_secs(3), Cdp::connect(&old)).await
+        {
+            shut(&old).await;
+        }
         let _ = std::fs::remove_file(&port_file);
         let mut c = command(browser, &dir);
         c.args(["--remote-debugging-port=0", "--lang=en-US", "--accept-lang=en-US,en", "--autoplay-policy=no-user-gesture-required"])
@@ -141,19 +161,22 @@ impl Window {
         c.arg(if look.app { format!("--app={}", look.page) } else { look.page.to_owned() });
         let mut child = c.spawn().map_err(|_| "browser")?;
 
-        let mut address = None;
+        let (mut found, mut gone) = (None, None::<Instant>);
         for _ in 0..300 {
             tokio::time::sleep(Duration::from_millis(100)).await;
-            if let Some((port, path)) = std::fs::read_to_string(&port_file).ok().and_then(|t| t.trim().split_once('\n').map(|(a, b)| (a.to_owned(), b.to_owned()))) {
-                address = Some(format!("ws://127.0.0.1:{}{}", port.trim(), path.trim()));
+            found = address(&port_file);
+            if found.is_some() {
                 break;
             }
-            // It hands over to a window that is open already, and that one does not listen to us.
-            if matches!(child.try_wait(), Ok(Some(_))) {
-                return Err("browser-open".into());
+            // On Windows the browser may start itself anew, without administrator rights or after an update, and this
+            // process ends. If nothing follows, it handed over to a window that was open and does not listen to us.
+            if let Ok(Some(end)) = child.try_wait()
+                && gone.get_or_insert_with(Instant::now).elapsed() > Duration::from_secs(8)
+            {
+                return Err(format!("browser-open|{}: {end}", browser.display()));
             }
         }
-        let cdp = Cdp::connect(&address.ok_or("browser")?).await?;
+        let cdp = Cdp::connect(&found.ok_or("browser")?).await?;
         for _ in 0..50 {
             let t = cdp.call(None, "Target.getTargets", json!({})).await?;
             let page = t["targetInfos"].as_array().and_then(|l| l.iter().find(|t| t["type"] == "page" && !t["url"].as_str().unwrap_or("").starts_with("devtools")));
@@ -186,14 +209,32 @@ impl Window {
         let _ = self.cdp.call(Some(&self.page), "Page.bringToFront", json!({})).await;
     }
     pub async fn close(mut self) {
-        let _ = self.cdp.call(None, "Browser.close", json!({})).await;
+        shut(&self.cdp).await;
         if tokio::time::timeout(Duration::from_secs(5), self.child.wait()).await.is_err() {
             let _ = self.child.kill().await;
         }
     }
 }
+/// Where a running browser listens. It writes this file once it is ready.
+fn address(file: &Path) -> Option<String> {
+    let text = std::fs::read_to_string(file).ok()?;
+    let (port, path) = text.trim().split_once('\n')?;
+    Some(format!("ws://127.0.0.1:{}{}", port.trim(), path.trim()))
+}
+/// Closes a browser and waits until it is gone, because it may not be a process of ours.
+async fn shut(cdp: &Cdp) {
+    let _ = cdp.call(None, "Browser.close", json!({})).await;
+    for _ in 0..50 {
+        if cdp.closed() {
+            // It still puts its files away for a moment.
+            tokio::time::sleep(Duration::from_millis(500)).await;
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+}
 fn silence(file: &Path) -> Result<()> {
     let spec = hound::WavSpec { channels: 1, sample_rate: 48000, bits_per_sample: 16, sample_format: hound::SampleFormat::Int };
-    let mut w = hound::WavWriter::create(file, spec).map_err(|_| "save")?;
-    (0..48000).try_for_each(|_| w.write_sample(0i16)).and_then(|_| w.finalize()).map_err(|_| "save".into())
+    let mut w = hound::WavWriter::create(file, spec).map_err(|e| settings::lost(file, e))?;
+    (0..48000).try_for_each(|_| w.write_sample(0i16)).and_then(|_| w.finalize()).map_err(|e| settings::lost(file, e))
 }

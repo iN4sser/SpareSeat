@@ -105,7 +105,8 @@ pub fn delete(id: &str) -> Result<()> {
         let _ = std::fs::remove_dir(folder);
     }
     let _ = std::fs::remove_file(sound_file(id));
-    std::fs::remove_file(file(id)?).map_err(|_| "save".into())
+    let own = file(id)?;
+    crate::settings::patient(&own, || std::fs::remove_file(&own))
 }
 
 /// Turns the kept sound of a meeting into text, again if need be.
