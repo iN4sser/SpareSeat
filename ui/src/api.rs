@@ -166,7 +166,7 @@ impl Ctx {
         self.models.get().iter().any(|m| m.id == id && m.ready)
     }
     pub fn site(self, url: String) {
-        spawn(async move { drop(self.check(call::<()>("open_site", args! { url: url }).await)) });
+        spawn(async move { self.check(call::<()>("open_site", args! { url: url }).await); });
     }
     pub fn updates(self, asked: bool) {
         spawn(async move {

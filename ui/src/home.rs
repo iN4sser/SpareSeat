@@ -66,7 +66,7 @@ fn Send() -> impl IntoView {
     };
     let screen = move |_| {
         let t = title.get_untracked();
-        spawn(async move { drop(c.check(call::<()>("record_screen", args! { title: t }).await)) });
+        spawn(async move { c.check(call::<()>("record_screen", args! { title: t }).await); });
     };
     let import = move |_| open_recording(c, false);
     let recent = LocalResource::new(move || {

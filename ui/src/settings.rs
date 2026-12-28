@@ -177,7 +177,7 @@ fn Files() -> impl IntoView {
     view! {
         <div class="field"><span class="label">{move || c.t(SAVE_IN)}</span>
             <div class="path-row"><span class="path" dir="ltr">{move || s.get().folder}</span><button on:click=folder>{move || c.t(CHANGE)}</button>
-                <button on:click=move |_| spawn(async move { drop(c.check(call::<()>("open_folder", args! { id: "" }).await)) })>{move || c.t(FOLDER)}</button></div>
+                <button on:click=move |_| spawn(async move { c.check(call::<()>("open_folder", args! { id: "" }).await); })>{move || c.t(FOLDER)}</button></div>
         </div>
         <label class="field"><span class="label">{move || c.t(FILE_NAME)}</span>
             <input type="text" dir="ltr" maxlength="120" prop:value=move || s.get().file_name on:change=move |e| c.change(|s| s.file_name = event_target_value(&e))/>
