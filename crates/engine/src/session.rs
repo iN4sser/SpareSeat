@@ -319,6 +319,7 @@ impl Run {
                         let o = json!({ "platform": g.invite.platform, "name": guest_name(&self.s, self.order.lang), "passcode": g.invite.passcode, "picture": self.s.picture, "captions": wants_captions });
                         match window.cdp.eval(&window.page, &format!("{look}({o})"), false).await {
                             Ok(v) => {
+                                if self.meeting.is_none() { eprintln!("DIAG {:?} {}", opened.elapsed(), v["phase"]); }
                                 blind = 0;
                                 if touched.is_none_or(|t| t.elapsed() > Duration::from_secs(4)) {
                                     self.act(window, &v["act"]).await;
@@ -379,6 +380,7 @@ impl Run {
                             Err(e) if e == "closed" => continue,
                             // The page is on its way to the next one.
                             Err(e) => {
+                                eprintln!("DIAG blind {e}");
                                 blind += 1;
                                 if blind == 50 { eprintln!("page: {e}"); }
                             }
@@ -471,6 +473,7 @@ impl Run {
         if cfg!(target_os = "macos") {
             window.cdp.call(Some(&g.tab), "Page.bringToFront", json!({})).await?;
         }
+        let t0 = Instant::now();
         let begin = format!("{what}().then(()=>'ok',e=>stage+': '+e)");
         let begin = window.cdp.eval(&g.tab, &begin, true);
         let r = tokio::time::timeout(Duration::from_secs(20), begin).await;
@@ -478,6 +481,7 @@ impl Run {
             let _ = window.cdp.call(Some(&window.page), "Page.bringToFront", json!({})).await;
         }
         let _ = window.cdp.eval(&window.page, &format!("document.title={old}"), false).await;
+        eprintln!("DIAG {what} took {:?}: {r:?} {:?}", t0.elapsed(), window.cdp.eval(&g.tab, "JSON.stringify(marks)+ws.readyState", false).await);
         let Ok(r) = r else {
             let stage = window.cdp.eval(&g.tab, "stage", false).await.unwrap_or_default();
             return Err(format!("no answer at {stage}"));

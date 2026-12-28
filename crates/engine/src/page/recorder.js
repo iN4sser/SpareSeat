@@ -3,8 +3,10 @@ const setup = JSON.parse(document.getElementById('setup').textContent);
 const $ = id => document.getElementById(id);
 const ws = new WebSocket(`ws://${location.host}${location.pathname}ws`);
 ws.binaryType = 'arraybuffer';
+const opened = new Promise(r => ws.addEventListener('open', r, { once: true }));
 const tell = m => ws.readyState === 1 && ws.send(JSON.stringify(m));
-let stage = '', media, recorder, context, queue = Promise.resolve(), stopping = false, own = [];
+const marks = []; let stage_ = ''; Object.defineProperty(globalThis,'stage',{get:()=>stage_,set:v=>{stage_=v;marks.push([v,Math.round(performance.now())])}});
+let  media, recorder, context, queue = Promise.resolve(), stopping = false, own = [];
 
 const send = (kind, data) => {
   // One after the other, because a Blob is read in the background.
@@ -26,6 +28,8 @@ const kinds = {
 // Asks for the picture and the sound. A guest does so before it joins, so SpareSeat can show the way in.
 async function look() {
   const o = setup;
+  stage = 'line';
+  await opened;
   stage = 'share';
   media = await navigator.mediaDevices.getDisplayMedia({
     video: { frameRate: { ideal: o.fps, max: o.fps }, width: { max: Math.round(o.height * 16 / 9) }, height: { max: o.height } },
@@ -49,6 +53,7 @@ async function begin() {
   // Text only needs a small rate. Files get the full one.
   context = new AudioContext({ sampleRate: 16000 });
   await context.audioWorklet.addModule('worklet.js');
+  stage = 'module';
   const full = new AudioContext({ sampleRate: 48000 }), mix = full.createMediaStreamDestination();
   const channels = mic ? 2 : 1;
   const tap = new AudioWorkletNode(context, 'tap', { numberOfInputs: 2, numberOfOutputs: 1, processorOptions: { channels } });
@@ -75,7 +80,7 @@ async function begin() {
   }
   picture.onended = () => { if (!stopping) tell({ t: 'ended' }); };
   tell({ t: 'started', type: recorder ? recorder.mimeType : '', channels, sound: !!sound });
-  show(true);
+  stage = 'end'; show(true);
 }
 // Until when the picture comes faster, because the person is using it.
 let quick = 0;
