@@ -121,6 +121,7 @@ COPY = "Copy text", "انسخ النص", "Copiar texto", "Copiar texto", "Copier
 COPIED = "Copied", "تم النسخ", "Copiado", "Copiado", "Copié", "Kopiert";
 EXPORT = "Save as", "حفظ كـ", "Salvar como", "Guardar como", "Enregistrer sous", "Speichern als";
 EXPORTED = "Saved in the meeting's folder", "حُفظ في مجلد الاجتماع", "Salvo na pasta da reunião", "Guardado en la carpeta de la reunión", "Enregistré dans le dossier de la réunion", "Im Ordner des Meetings gespeichert";
+PLAY = "Play", "شغّل", "Reproduzir", "Reproducir", "Lire", "Abspielen";
 FOLDER = "Open folder", "افتح المجلد", "Abrir pasta", "Abrir carpeta", "Ouvrir le dossier", "Ordner öffnen";
 WRITE = "Make the text", "اكتب النص", "Criar o texto", "Crear el texto", "Créer le texte", "Text erstellen";
 WRITE_AGAIN = "Write again", "اكتب من جديد", "Escrever de novo", "Escribir de nuevo", "Réécrire", "Neu schreiben";

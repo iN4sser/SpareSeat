@@ -315,6 +315,13 @@ fn copy(app: AppHandle, state: State<App>, id: String) -> Result<()> {
     let text = export::text(&library::get(&id)?, "txt", state.get().settings.stamps)?;
     app.clipboard().write_text(text).map_err(|_| "unknown".into())
 }
+/// Plays the recording in the system's own player.
+#[tauri::command]
+fn play(app: AppHandle, id: String) -> Result<()> {
+    let m = library::get(&id)?;
+    let file = m.video.or(m.sound).filter(|f| Path::new(f).is_file()).ok_or("missing-file")?;
+    app.opener().open_path(file, None::<&str>).map_err(|_| "unknown".into())
+}
 #[tauri::command]
 fn open_folder(app: AppHandle, state: State<App>, id: String) -> Result<()> {
     let folder = if id.is_empty() { state.get().settings.folder.clone() } else { library::get(&id)?.folder };
@@ -435,7 +442,7 @@ fn main() {
         .manage(update::Pending::default())
         .invoke_handler(tauri::generate_handler![
             begin, save_settings, reset_settings, join, record_screen, which, order, add_plan, remove_plan, meetings, meeting, rename,
-            edit, delete, write_down, import, export_as, copy, open_folder, pick_folder, pick_browser, pick_picture, remove_picture,
+            edit, delete, write_down, import, export_as, copy, play, open_folder, pick_folder, pick_browser, pick_picture, remove_picture,
             install_model, remove_model, cancel, sign_in, sign_out, open_site, update::check_update, update::install_update
         ])
         .setup(|app| {

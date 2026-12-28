@@ -62,6 +62,8 @@ pub fn Detail(id: String) -> impl IntoView {
     let now = RwSignal::new(0f32);
     let editing = RwSignal::new(None::<usize>);
     let asking = RwSignal::new(false);
+    // Linux web views cannot play files of the app, so the system's player steps in.
+    let unplayable = RwSignal::new(false);
     let player = NodeRef::<leptos::html::Video>::new();
     spawn(async move {
         if let Some(m) = c.check(call::<Meeting>("meeting", args! { id: id.get_value() }).await) {
@@ -119,12 +121,13 @@ pub fn Detail(id: String) -> impl IntoView {
                 <input class="title" type="text" dir="auto" aria-label=move || c.t(TITLE) prop:value=move || meeting.get().map(|m| m.title) on:change=title/>
                 <small>{move || meeting.get().map(|m| format!("{} · {} · {}", moment(m.at, c.lang.get()), clock(m.seconds), platform_name(c, m.platform)))}</small>
             </header>
-            {move || file.get().map(|f| {
+            {move || file.get().filter(|_| !unplayable.get()).map(|f| {
                 let sound = !["mp4", "webm", "mov"].iter().any(|e| f.to_lowercase().ends_with(e));
-                view! { <video class="player" class:sound=sound controls preload="metadata" node_ref=player src=media(&f) on:timeupdate=move |_| { if let Some(v) = player.get_untracked() { now.set(v.current_time() as f32) } }></video> }
+                view! { <video class="player" class:sound=sound controls preload="metadata" node_ref=player src=media(&f) on:error=move |_| unplayable.set(true) on:timeupdate=move |_| { if let Some(v) = player.get_untracked() { now.set(v.current_time() as f32) } }></video> }
             })}
             {move || meeting.get().and_then(|m| m.trouble).map(|t| view! { <p class="note" role="status">{move || c.error(&t)}</p> })}
             <div class="buttons bar">
+                <Show when=move || unplayable.get()><button on:click=move |_| run("play", None, None)><Icon name="play"/>{move || c.t(PLAY)}</button></Show>
                 <Show when=move || !lines.with(|l| l.is_empty())>
                     <button on:click=move |_| run("copy", None, Some(COPIED))><Icon name="copy"/>{move || c.t(COPY)}</button>
                     <label class="menu"><Icon name="save"/>

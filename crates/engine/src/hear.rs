@@ -2,6 +2,7 @@
 use crate::{Result, sound::RATE};
 use spareseat_shared::{Line, Settings};
 use std::{
+    ffi::c_void,
     path::Path,
     sync::{
         Arc, Once,
@@ -148,6 +149,11 @@ fn ghost(text: &str) -> bool {
     plain.is_empty() || GHOSTS.contains(&plain)
 }
 
+/// Whisper asks this now and then while it works.
+unsafe extern "C" fn stopped(end: *mut c_void) -> bool {
+    unsafe { &*(end as *const AtomicBool) }.load(Relaxed)
+}
+
 /// How to listen.
 #[derive(Clone)]
 pub struct Way {
@@ -184,6 +190,7 @@ impl Writer {
             let context = WhisperContext::new_with_params(&model, WhisperContextParameters::default()).map_err(|_| "model")?;
             let mut state = context.create_state().map_err(|_| "model")?;
             let (mut heard, mut last, mut waiting) = (Vec::<(String, f32)>::new(), Vec::<String>::new(), None);
+            let mut failed = false;
             while let Some(mut p) = waiting.take().or_else(|| rx.recv().ok()) {
                 // Several short pieces cost as much as one long one, so what waits is joined.
                 while let Ok(next) = rx.try_recv() {
@@ -215,11 +222,16 @@ impl Writer {
                 if !way.hints.trim().is_empty() {
                     f.set_initial_prompt(&way.hints.replace('\0', " "));
                 }
-                let end = end.clone();
-                f.set_abort_callback_safe(move || end.load(Relaxed));
+                // whisper-rs has a safe version of this, but in 0.16 it reads the wrong memory.
+                // `end` lives longer than the call that uses the pointer.
+                unsafe {
+                    f.set_abort_callback(Some(stopped));
+                    f.set_abort_callback_user_data(Arc::as_ptr(&end) as *mut c_void);
+                }
                 let done = state.full(f, &p.data);
                 late.fetch_sub(late.load(Relaxed).min((length * 1000.) as u32), Relaxed);
                 if done.is_err() {
+                    failed = true;
                     continue;
                 }
                 if let Some(l) = whisper_rs::get_lang_str(state.full_lang_id_from_state()) {
@@ -241,6 +253,9 @@ impl Writer {
                     }
                     each(begin + a, begin + b.min(length), text);
                 }
+            }
+            if failed && heard.is_empty() {
+                return Err("model".into());
             }
             Ok(heard.into_iter().max_by(|a, b| a.1.total_cmp(&b.1)).map(|h| h.0).unwrap_or_default())
         });
