@@ -1,9 +1,9 @@
 <p align="center"><img src="docs/images/banner-en.png" alt="SpareSeat: send a guest to your meeting, get every word back"></p>
 
 <p align="center">
-  <a href="https://github.com/iN4sser/spareseat/releases/latest"><b>Download</b></a> ·
+  <a href="https://github.com/iN4sser/SpareSeat/releases/latest"><b>Download</b></a> ·
   <a href="docs/en.md">Tutorial</a> ·
-  <a href="https://in4sser.github.io/spareseat/">Website</a> ·
+  <a href="https://in4sser.github.io/SpareSeat/">Website</a> ·
   <a href="README.ar.md">العربية</a>
 </p>
 
@@ -23,7 +23,7 @@ You also need Chrome, Edge, Brave or Chromium. The guest opens the meeting there
 | **macOS** 12 or newer, Apple and Intel | `...universal.dmg` | Open it once, then go to *System Settings, Privacy & Security* and choose *Open Anyway* |
 | **Linux**, Ubuntu 24.04 or newer | `...amd64.AppImage` or `...amd64.deb` | Allow the AppImage to run as a program |
 
-All of them are on the [releases page](https://github.com/iN4sser/spareseat/releases/latest). The warnings appear because this free project has no paid publisher certificate.
+All of them are on the [releases page](https://github.com/iN4sser/SpareSeat/releases/latest). The warnings appear because this free project has no paid publisher certificate.
 
 ## Start in two minutes
 
@@ -77,7 +77,7 @@ SpareSeat marks the one that suits your computer. If the computer is slower than
 
 - **The host decides.** SpareSeat knocks like any guest. If nobody lets it in, it cannot record.
 - **Some meetings refuse guests or helper apps.** This is common with Zoom, and with Google Meet when the organizer only allows signed-in people. SpareSeat tells you, and does not try to get around it. Join with an account from the settings, or join yourself and use **Record my screen**.
-- **The pages of Teams, Meet and Zoom change.** If a button moves, SpareSeat asks for your help in the window, and recording starts by itself once you are in. Please [report it](https://github.com/iN4sser/spareseat/issues).
+- **The pages of Teams, Meet and Zoom change.** If a button moves, SpareSeat asks for your help in the window, and recording starts by itself once you are in. Please [report it](https://github.com/iN4sser/SpareSeat/issues).
 - **The computer has to stay awake** and SpareSeat open, also for a reserved seat.
 - **Speech models make mistakes**, above all with several people talking at once. Check the text before you rely on it.
 

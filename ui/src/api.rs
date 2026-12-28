@@ -179,7 +179,7 @@ impl Ctx {
         });
     }
 }
-pub const REPO: &str = "https://github.com/iN4sser/spareseat";
+pub const REPO: &str = "https://github.com/iN4sser/SpareSeat";
 
 pub fn size(bytes: u64) -> String {
     if bytes >= 1_000_000_000 { format!("{:.1} GB", bytes as f64 / 1e9) } else { format!("{} MB", bytes / 1_000_000) }

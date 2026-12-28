@@ -7,7 +7,7 @@ default-members = ["crates/shared", "crates/engine", "app"]
 version = "0.1.0"
 edition = "2024"
 license = "MIT"
-repository = "https://github.com/iN4sser/spareseat"
+repository = "https://github.com/iN4sser/SpareSeat"
 
 [workspace.dependencies]
 serde = { version = "1", features = ["derive"] }

@@ -43,7 +43,7 @@
   "plugins": {
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDg5MEQ3REU4OTNENzM5MTYKUldRV09kZVQ2SDBOaWRYNCtDVXBKNVFkSXN4RGs5WlBDa0VvR2RrY3JOcVFSQ3BlMk5KL296b28K",
-      "endpoints": ["https://github.com/iN4sser/spareseat/releases/latest/download/latest.json"],
+      "endpoints": ["https://github.com/iN4sser/SpareSeat/releases/latest/download/latest.json"],
       "windows": { "installMode": "passive" }
     }
   }

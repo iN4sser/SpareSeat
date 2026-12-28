@@ -4,7 +4,7 @@
 
 ## 1. Einmal vorbereiten
 
-1. Lade SpareSeat von der [Seite mit den Versionen](https://github.com/iN4sser/spareseat/releases/latest) und öffne es. Wenn dein System warnt, wähle unter Windows *Weitere Informationen, Trotzdem ausführen* oder am Mac *Systemeinstellungen, Datenschutz & Sicherheit, Dennoch öffnen*. Unter Linux erlaube dem AppImage, als Programm zu laufen.
+1. Lade SpareSeat von der [Seite mit den Versionen](https://github.com/iN4sser/SpareSeat/releases/latest) und öffne es. Wenn dein System warnt, wähle unter Windows *Weitere Informationen, Trotzdem ausführen* oder am Mac *Systemeinstellungen, Datenschutz & Sicherheit, Dennoch öffnen*. Unter Linux erlaube dem AppImage, als Programm zu laufen.
 2. Gib deinem Gast einen Namen. Die anderen sehen ihn im Meeting, mit „Aufnahme“ dahinter.
 3. Klicke beim Sprachmodell auf **Laden**. Das vorgeschlagene passt zu deinem Computer.
 4. Wenn du magst, wähle unter **Einstellungen, Gast** ein Profilbild.

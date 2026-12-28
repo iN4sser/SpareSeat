@@ -4,7 +4,7 @@
 
 ## 1. Get ready, once
 
-1. Download SpareSeat from the [releases page](https://github.com/iN4sser/spareseat/releases/latest) and open it. If your system warns you, choose *More info, Run anyway* on Windows, or *System Settings, Privacy & Security, Open Anyway* on a Mac. On Linux, allow the AppImage to run as a program.
+1. Download SpareSeat from the [releases page](https://github.com/iN4sser/SpareSeat/releases/latest) and open it. If your system warns you, choose *More info, Run anyway* on Windows, or *System Settings, Privacy & Security, Open Anyway* on a Mac. On Linux, allow the AppImage to run as a program.
 2. Give your guest a name. The others see it in the meeting, with "recording" after it.
 3. Press **Download** beside the speech model. The suggested one suits your computer. For Arabic, *Fast large* is the best choice if your computer is fairly new.
 4. If you like, open **Settings, Guest** and choose a profile picture.

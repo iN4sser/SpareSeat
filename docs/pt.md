@@ -4,7 +4,7 @@
 
 ## 1. Prepare uma vez
 
-1. Baixe o SpareSeat na [página de versões](https://github.com/iN4sser/spareseat/releases/latest) e abra. Se o sistema avisar, escolha *Mais informações, Executar assim mesmo* no Windows, ou *Ajustes do Sistema, Privacidade e Segurança, Abrir Mesmo Assim* no Mac. No Linux, permita que o AppImage rode como programa.
+1. Baixe o SpareSeat na [página de versões](https://github.com/iN4sser/SpareSeat/releases/latest) e abra. Se o sistema avisar, escolha *Mais informações, Executar assim mesmo* no Windows, ou *Ajustes do Sistema, Privacidade e Segurança, Abrir Mesmo Assim* no Mac. No Linux, permita que o AppImage rode como programa.
 2. Dê um nome ao convidado. Os outros o veem na reunião, seguido de "gravando".
 3. Clique em **Baixar** ao lado do modelo de fala. O sugerido combina com o seu computador.
 4. Se quiser, abra **Configurações, Convidado** e escolha uma foto.

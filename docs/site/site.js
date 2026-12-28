@@ -28,7 +28,7 @@ function show(l) {
   all('[data-t]').forEach(e => { e.textContent = (lang === 'en' ? english : texts[lang])[e.dataset.t]; });
   all('[data-w]').forEach(e => { e.textContent = talk[lang].lines[e.dataset.w === '2' ? 3 : e.dataset.w][0]; e.previousElementSibling.textContent = e.textContent[0]; });
   all('[data-shot]').forEach(e => { e.src = `images/${lang}-${e.dataset.shot}.webp`; });
-  all('[data-tutorial]').forEach(e => { e.href = `https://github.com/iN4sser/spareseat/blob/main/docs/${lang}.md`; });
+  all('[data-tutorial]').forEach(e => { e.href = `https://github.com/iN4sser/SpareSeat/blob/main/docs/${lang}.md`; });
   document.getElementById('words').replaceChildren();
   said = 0;
   for (let i = 0; i < 4; i++) speak();
@@ -42,7 +42,7 @@ if (!matchMedia('(prefers-reduced-motion:reduce)').matches) setInterval(() => do
 // Point the buttons at the files of the newest version. Without an answer they open the release page.
 const agent = navigator.userAgent, os = /Android|iPhone|iPad/.test(agent) ? '' : /Windows/.test(agent) ? 'windows' : /Mac/.test(agent) ? 'mac' : /Linux/.test(agent) ? 'linux' : '';
 all('[data-os]').forEach(a => a.classList.toggle('mine', a.dataset.os === os));
-fetch('https://api.github.com/repos/iN4sser/spareseat/releases/latest').then(r => r.ok ? r.json() : Promise.reject()).then(({ assets }) => {
+fetch('https://api.github.com/repos/iN4sser/SpareSeat/releases/latest').then(r => r.ok ? r.json() : Promise.reject()).then(({ assets }) => {
   const ends = { windows: '-setup.exe', mac: '.dmg', linux: '.AppImage' };
   all('[data-os]').forEach(a => {
     const found = assets.find(f => f.name.endsWith(ends[a.dataset.os]));

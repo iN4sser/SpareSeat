@@ -3,9 +3,9 @@
 <p align="center"><img src="docs/images/banner-ar.png" alt="SpareSeat: أرسل ضيفًا إلى اجتماعك واستلم كل كلمة قيلت فيه"></p>
 
 <p align="center">
-  <a href="https://github.com/iN4sser/spareseat/releases/latest"><b>تنزيل</b></a> ·
+  <a href="https://github.com/iN4sser/SpareSeat/releases/latest"><b>تنزيل</b></a> ·
   <a href="docs/ar.md">شرح الاستخدام</a> ·
-  <a href="https://in4sser.github.io/spareseat/?lang=ar">الموقع</a> ·
+  <a href="https://in4sser.github.io/SpareSeat/?lang=ar">الموقع</a> ·
   <a href="README.md">English</a>
 </p>
 
@@ -25,7 +25,7 @@
 | **macOS** 12 أو أحدث، Apple وIntel | <span dir="ltr">`...universal.dmg`</span> | افتحه مرة، ثم من *إعدادات النظام، الخصوصية والأمان* اختر *فتح على أي حال* |
 | **Linux**، Ubuntu 24.04 أو أحدث | <span dir="ltr">`...amd64.AppImage`</span> أو <span dir="ltr">`...amd64.deb`</span> | اسمح لملف AppImage بالتشغيل كبرنامج |
 
-كلها في [صفحة الإصدارات](https://github.com/iN4sser/spareseat/releases/latest). تظهر التحذيرات لأن المشروع المجاني لا يملك شهادة ناشر مدفوعة.
+كلها في [صفحة الإصدارات](https://github.com/iN4sser/SpareSeat/releases/latest). تظهر التحذيرات لأن المشروع المجاني لا يملك شهادة ناشر مدفوعة.
 
 ## ابدأ خلال دقيقتين
 
@@ -77,7 +77,7 @@
 
 - **القرار للمضيف.** يطلب SpareSeat الدخول مثل أي ضيف، وإذا لم يسمح له أحد فلن يسجّل.
 - **بعض الاجتماعات لا تقبل الضيوف أو التطبيقات المساعدة.** يتكرر هذا في Zoom، وفي Google Meet عندما يسمح المنظّم لأصحاب الحسابات فقط. يخبرك SpareSeat بذلك ولا يحاول الالتفاف عليه. انضم بحساب من الإعدادات، أو ادخل بنفسك واستخدم **سجّل شاشتي**.
-- **تتغير صفحات Teams وMeet وZoom.** إذا تغير مكان زر، يطلب SpareSeat مساعدتك في النافذة، ويبدأ التسجيل وحده بعد دخولك. نرجو أن [تبلغنا](https://github.com/iN4sser/spareseat/issues).
+- **تتغير صفحات Teams وMeet وZoom.** إذا تغير مكان زر، يطلب SpareSeat مساعدتك في النافذة، ويبدأ التسجيل وحده بعد دخولك. نرجو أن [تبلغنا](https://github.com/iN4sser/SpareSeat/issues).
 - **يجب أن يبقى الجهاز مستيقظًا** وSpareSeat مفتوحًا، وكذلك للمقاعد المحجوزة.
 - **تخطئ نماذج الكلام**، خصوصًا عندما يتحدث عدة أشخاص معًا. راجع النص قبل الاعتماد عليه.
 
