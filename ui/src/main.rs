@@ -149,7 +149,7 @@ fn Newer() -> impl IntoView {
     let r = move || c.release.get();
     let act = move |_| {
         if r().is_some_and(|r| r.automatic) {
-            spawn(async move { drop(c.track::<()>("update", "install_update", args! {}).await) });
+            spawn(async move { c.track::<()>("update", "install_update", args! {}).await; });
         } else {
             c.site(format!("{REPO}/releases/latest"));
         }

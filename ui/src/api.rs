@@ -138,9 +138,13 @@ impl Ctx {
     }
     /// Runs a command whose progress shows under `id`.
     pub async fn track<T: DeserializeOwned>(self, id: &str, cmd: &str, args: impl Serialize) -> Option<T> {
-        self.tasks.update(|t| drop(t.insert(id.into(), 0.)));
+        self.tasks.update(|t| {
+            t.insert(id.into(), 0.);
+        });
         let r = call::<T>(cmd, args).await;
-        self.tasks.update(|t| drop(t.remove(id)));
+        self.tasks.update(|t| {
+            t.remove(id);
+        });
         self.check(r)
     }
     pub fn cancel(self, id: String) {

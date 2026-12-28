@@ -34,7 +34,7 @@ function show(l) {
   for (let i = 0; i < 4; i++) speak();
   file();
 }
-document.getElementById('lang').onchange = e => { history.replaceState(null, '', '?lang=' + e.target.value); show(e.target.value); };
+document.getElementById('lang').onchange = e => { show(e.target.value); history.replaceState(null, '', '?lang=' + lang); };
 all('[data-kind]').forEach(b => { b.onclick = () => { kind = b.dataset.kind; all('[data-kind]').forEach(o => o.setAttribute('aria-selected', o === b)); file(); }; });
 show(new URLSearchParams(location.search).get('lang') || navigator.languages.map(l => l.slice(0, 2)).find(l => l in talk));
 if (!matchMedia('(prefers-reduced-motion:reduce)').matches) setInterval(() => document.hidden || speak(), 3600);
