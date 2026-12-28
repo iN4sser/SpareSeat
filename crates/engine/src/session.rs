@@ -202,6 +202,10 @@ impl Run {
                 },
                 h = relay.heard.recv() => match h {
                     Some(Heard::File(b)) => {
+                        // A slow computer may need a while for the end of the video.
+                        if let Some(s) = &mut stopping {
+                            *s = Instant::now();
+                        }
                         if let Some(f) = &mut self.file && f.write_all(&b).is_err() {
                             relay.say("stop");
                             self.file = None;
@@ -243,7 +247,10 @@ impl Run {
                                         match self.capture(window, g).await {
                                             Ok(()) => {}
                                             Err(e) if tries >= 4 => { eprintln!("capture: {e}"); return Err("capture".into()) }
-                                            Err(_) => tries += 1,
+                                            Err(e) => {
+                                                eprintln!("capture: {e}");
+                                                tries += if e.starts_with("no answer") { 4 } else { 1 };
+                                            }
                                         }
                                     }
                                     "inside" => {
@@ -325,8 +332,20 @@ impl Run {
     async fn capture(&mut self, window: &Window, g: &Guest) -> Result<()> {
         let old = window.cdp.eval(&window.page, &format!("(()=>{{const t=document.title;document.title={:?};return t}})()", g.mark), false).await?;
         tokio::time::sleep(Duration::from_millis(250)).await;
-        let r = window.cdp.eval(&g.tab, "begin().then(()=>'ok',e=>String(e))", true).await;
+        // Chrome on a Mac only lets the tab in front ask for a recording.
+        if cfg!(target_os = "macos") {
+            window.cdp.call(Some(&g.tab), "Page.bringToFront", json!({})).await?;
+        }
+        let begin = window.cdp.eval(&g.tab, "begin().then(()=>'ok',e=>stage+': '+e)", true);
+        let r = tokio::time::timeout(Duration::from_secs(20), begin).await;
+        if cfg!(target_os = "macos") {
+            let _ = window.cdp.call(Some(&window.page), "Page.bringToFront", json!({})).await;
+        }
         let _ = window.cdp.eval(&window.page, &format!("document.title={old}"), false).await;
+        let Ok(r) = r else {
+            let stage = window.cdp.eval(&g.tab, "stage", false).await.unwrap_or_default();
+            return Err(format!("no answer at {stage}"));
+        };
         match r?.as_str() {
             Some("ok") => Ok(()),
             e => Err(e.unwrap_or("unknown").to_owned()),

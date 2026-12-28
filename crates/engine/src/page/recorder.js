@@ -4,7 +4,7 @@ const $ = id => document.getElementById(id);
 const ws = new WebSocket(`ws://${location.host}${location.pathname}ws`);
 ws.binaryType = 'arraybuffer';
 const tell = m => ws.readyState === 1 && ws.send(JSON.stringify(m));
-let media, recorder, context, queue = Promise.resolve(), stopping = false, own = [];
+let stage = '', media, recorder, context, queue = Promise.resolve(), stopping = false, own = [];
 
 const send = (kind, data) => {
   // One after the other, because a Blob is read in the background.
@@ -18,12 +18,14 @@ const send = (kind, data) => {
 };
 const kinds = {
   mp4: ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4;codecs=avc1.42E01F,mp4a.40.2', 'video/mp4;codecs=avc1.640028,opus', 'video/mp4;codecs=vp9,opus'],
-  webm: ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'],
+  // VP9 makes smaller files, but a slow computer cannot keep up with it.
+  webm: ['video/webm;codecs=vp8,opus', 'video/webm;codecs=vp9,opus', 'video/webm'],
   sound: ['audio/mp4;codecs=mp4a.40.2', 'audio/mp4;codecs=opus', 'audio/webm;codecs=opus'],
 };
 
 async function begin() {
   const o = setup;
+  stage = 'share';
   media = await navigator.mediaDevices.getDisplayMedia({
     video: { frameRate: { ideal: o.fps, max: o.fps }, width: { max: Math.round(o.height * 16 / 9) }, height: { max: o.height } },
     audio: { suppressLocalAudioPlayback: o.guest && !o.hear, echoCancellation: false, noiseSuppression: false, autoGainControl: false },
@@ -37,6 +39,7 @@ async function begin() {
       own.push(mic);
     } catch (e) { tell({ t: 'no-microphone' }); }
   }
+  stage = 'sound';
   // Text only needs a small rate. Files get the full one.
   context = new AudioContext({ sampleRate: 16000 });
   await context.audioWorklet.addModule('worklet.js');
@@ -49,7 +52,8 @@ async function begin() {
     context.createMediaStreamSource(stream).connect(tap, 0, i);
     full.createMediaStreamSource(stream).connect(mix);
   });
-  tap.port.onmessage = e => { if (!paused) send(2, e.data); };
+  tap.port.onmessage = e => { if (!paused && !stopping) send(2, e.data); };
+  stage = 'file';
   let type = '';
   if (o.keep !== 'text') {
     const tracks = o.keep === 'sound' ? mix.stream.getTracks() : [picture, ...mix.stream.getTracks()];
