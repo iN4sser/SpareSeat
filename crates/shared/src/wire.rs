@@ -53,6 +53,8 @@ pub struct Settings {
     pub quiet_minutes: u32,
     pub max_hours: u32,
     pub hear: bool,
+    /// Minimize the browser window once the guest is inside.
+    pub tuck: bool,
     // Recording
     pub keep: Keep,
     pub height: u32,
@@ -93,6 +95,7 @@ impl Default for Settings {
             quiet_minutes: 15,
             max_hours: 4,
             hear: false,
+            tuck: true,
             keep: Keep::Video,
             height: 1080,
             fps: 15,

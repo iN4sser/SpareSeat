@@ -18,7 +18,7 @@ Il vous faut aussi Chrome, Edge, Brave ou Chromium.
 1. Copiez le lien de la réunion, ou l'invitation entière, et collez-le sur la page d'accueil. Si Zoom demande un code, il se trouve souvent dans l'invitation.
 2. Cliquez sur **Rejoindre et enregistrer**. Une fenêtre du navigateur s'ouvre et l'invité demande à entrer.
 3. Dans la réunion, laissez-le entrer. Dites aux autres que vous enregistrez.
-4. Regardez les mots apparaître. D'autres fenêtres peuvent couvrir le navigateur, mais ne le fermez pas.
+4. Regardez les mots apparaître. La fenêtre du navigateur se réduit au début de l'enregistrement. Ne la fermez pas ; **Afficher la réunion** la ramène.
 
 ![Enregistrement](images/fr-live.webp)
 

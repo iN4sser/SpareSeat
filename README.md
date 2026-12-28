@@ -15,7 +15,7 @@ It is written in Rust, runs on Windows, macOS and Linux, and speaks English, Ara
 
 ## Get it
 
-You also need Chrome, Edge, Brave or Chromium. The guest opens the meeting there, in a window of its own.
+You also need Chrome, Edge, Brave or Chromium. The guest opens the meeting there, in a window of its own. It minimizes itself once recording starts.
 
 | System | File to download | First time you open it |
 | --- | --- | --- |

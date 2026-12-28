@@ -18,7 +18,7 @@ Du brauchst außerdem Chrome, Edge, Brave oder Chromium.
 1. Kopiere den Link oder die ganze Einladung und füge sie auf der Startseite ein. Wenn Zoom einen Code verlangt, steht er meist in der Einladung.
 2. Klicke auf **Beitreten und aufnehmen**. Ein Browserfenster öffnet sich und der Gast klopft an.
 3. Lass ihn im Meeting ein. Sag den anderen, dass du aufnimmst.
-4. Sieh zu, wie die Wörter erscheinen. Andere Fenster dürfen den Browser verdecken, aber schließe ihn nicht.
+4. Sieh zu, wie die Wörter erscheinen. Das Browserfenster minimiert sich, sobald die Aufnahme beginnt. Schließe es nicht. **Meeting zeigen** holt es zurück.
 
 ![Aufnahme](images/de-live.webp)
 

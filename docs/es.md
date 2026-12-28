@@ -18,7 +18,7 @@ También necesitas Chrome, Edge, Brave o Chromium.
 1. Copia el enlace de la reunión, o la invitación completa, y pégalo en la página de inicio. Si Zoom pide un código, suele estar en la invitación.
 2. Pulsa **Entrar y grabar**. Se abre una ventana del navegador y el invitado pide entrar.
 3. En la reunión, déjalo entrar. Avisa a los demás de que grabas.
-4. Mira cómo aparecen las palabras. Puedes tapar el navegador con otras ventanas, pero no lo cierres.
+4. Mira cómo aparecen las palabras. La ventana del navegador se minimiza al empezar a grabar. No la cierres; **Mostrar la reunión** la trae de vuelta.
 
 ![Grabando](images/es-live.webp)
 

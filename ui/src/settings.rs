@@ -96,6 +96,7 @@ fn Join() -> impl IntoView {
         <Number label=ALONE sub=ZERO_NEVER unit=MINUTES min=0 max=120 value=Signal::derive(move || s.get().alone_minutes) set=move |v| c.change(|s| s.alone_minutes = v)/>
         <Number label=QUIET sub=ZERO_NEVER unit=MINUTES min=0 max=240 value=Signal::derive(move || s.get().quiet_minutes) set=move |v| c.change(|s| s.quiet_minutes = v)/>
         <Number label=LONGEST unit=HOURS min=1 max=24 value=Signal::derive(move || s.get().max_hours) set=move |v| c.change(|s| s.max_hours = v)/>
+        <Toggle label=TUCK sub=TUCK_SUB on=Signal::derive(move || s.get().tuck) set=move |v| c.change(|s| s.tuck = v)/>
         <Toggle label=HEAR sub=HEAR_SUB on=Signal::derive(move || s.get().hear) set=move |v| c.change(|s| s.hear = v)/>
     }
 }

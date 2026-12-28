@@ -126,6 +126,9 @@ async fn joins_records_and_leaves() {
         assert_eq!(people, [2, 3, 2][["meet", "teams", "zoom"].iter().position(|p| *p == path).unwrap()]);
         assert!((10..=20).contains(&m.seconds), "{}", m.seconds);
         assert_eq!(m.title, ["Weekly budget", "Launch review", "Client call"][["meet", "teams", "zoom"].iter().position(|p| *p == path).unwrap()]);
+        // The window is minimized by now, and the page still has to be drawn.
+        let drawn: Vec<_> = said.iter().filter(|n| n.starts_with("drawn")).skip(1).collect();
+        assert!(!drawn.is_empty() && drawn.iter().all(|n| n.ends_with(" visible") && n.split(' ').nth(1).unwrap().parse::<u32>().unwrap() > 5), "{said:?}");
         // The speech has to be in the kept sound.
         let mut loud = 0;
         sound::read_wav(Path::new(m.sound.as_ref().unwrap()), |b, _, _| {
@@ -135,7 +138,8 @@ async fn joins_records_and_leaves() {
         .unwrap();
         assert!(loud >= 8, "{loud} seconds with sound");
         let file = m.video.clone().unwrap();
-        assert!(std::fs::metadata(&file).unwrap().len() > 60_000);
+        // The practice page never stands still. A frozen picture would make a small file.
+        assert!(std::fs::metadata(&file).unwrap().len() > if keep == Keep::Video { 300_000 } else { 60_000 });
         if let Ok(o) = Command::new("ffprobe").args(["-v", "error", "-show_entries", "stream=codec_type,codec_name,width,height:format=duration", "-of", "compact", &file]).output() {
             let info = String::from_utf8_lossy(&o.stdout).into_owned();
             println!("  {file}\n{info}");

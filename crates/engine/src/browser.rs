@@ -201,6 +201,17 @@ impl Window {
         let bounds = json!({ "width": ww + width as i64 - pw, "height": wh + height as i64 - ph });
         let _ = self.cdp.call(None, "Browser.setWindowBounds", json!({ "windowId": w["windowId"], "bounds": bounds })).await;
     }
+    /// Puts the window away. A recorded tab goes on drawing.
+    pub async fn hide(&self) {
+        let w = self.cdp.call(None, "Browser.getWindowForTarget", json!({ "targetId": self.target })).await;
+        if let Ok(id) = w.map(|w| w["windowId"].clone()) {
+            let _ = self.cdp.call(None, "Browser.setWindowBounds", json!({ "windowId": id, "bounds": { "windowState": "minimized" } })).await;
+            // Some systems have no way to put a window away. Recording goes on either way.
+            tokio::time::sleep(Duration::from_millis(300)).await;
+            let now = self.cdp.call(None, "Browser.getWindowForTarget", json!({ "targetId": self.target })).await.unwrap_or_default();
+            eprintln!("window: {}", now["bounds"]["windowState"]);
+        }
+    }
     pub async fn show(&self) {
         let w = self.cdp.call(None, "Browser.getWindowForTarget", json!({ "targetId": self.target })).await;
         if let Ok(id) = w.map(|w| w["windowId"].clone()) {

@@ -18,7 +18,7 @@ You also need Chrome, Edge, Brave or Chromium.
 1. Copy the meeting link, or the whole invitation, and paste it on the home page. If Zoom needs a passcode, the invitation usually has it.
 2. Press **Join and record**. A browser window opens and the guest knocks.
 3. In the meeting, let it in. Tell the others that you record.
-4. Watch the words appear. You can cover the browser window with others, but do not close it.
+4. Watch the words appear. The browser window minimizes itself once recording starts. Do not close it; **Show the meeting** brings it back.
 
 ![Recording](images/en-live.webp)
 

@@ -258,7 +258,12 @@ impl Run {
                                             self.live.title = v["title"].as_str().unwrap_or("").to_owned();
                                         }
                                         match self.capture(window, g).await {
-                                            Ok(()) => captured = true,
+                                            Ok(()) => {
+                                                captured = true;
+                                                if self.s.tuck {
+                                                    window.hide().await;
+                                                }
+                                            }
                                             Err(e) if tries >= 4 => { eprintln!("capture: {e}"); return Err("capture".into()) }
                                             Err(e) => {
                                                 eprintln!("capture: {e}");

@@ -18,7 +18,7 @@ Você também precisa do Chrome, Edge, Brave ou Chromium.
 1. Copie o link da reunião, ou o convite inteiro, e cole na página inicial. Se o Zoom pedir uma senha, ela costuma estar no convite.
 2. Clique em **Entrar e gravar**. Uma janela do navegador se abre e o convidado pede para entrar.
 3. Na reunião, deixe-o entrar. Avise os outros que você está gravando.
-4. Veja as palavras aparecerem. Outras janelas podem cobrir o navegador, mas não o feche.
+4. Veja as palavras aparecerem. A janela do navegador se minimiza quando a gravação começa. Não a feche; **Mostrar a reunião** a traz de volta.
 
 ![Gravando](images/pt-live.webp)
 

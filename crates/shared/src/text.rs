@@ -172,6 +172,8 @@ LONGEST = "Never record longer than", "لا تسجّل أكثر من", "Nunca gr
 MINUTES = "min", "دقيقة", "min", "min", "min", "Min.";
 HOURS = "h", "ساعة", "h", "h", "h", "Std.";
 ZERO_NEVER = "0 means never", "0 تعني أبدًا", "0 significa nunca", "0 significa nunca", "0 signifie jamais", "0 bedeutet nie";
+TUCK = "Minimize the browser window when recording starts", "صغّر نافذة المتصفح عند بدء التسجيل", "Minimizar a janela do navegador ao começar a gravar", "Minimizar la ventana del navegador al empezar a grabar", "Réduire la fenêtre du navigateur au début de l'enregistrement", "Browserfenster beim Start der Aufnahme minimieren";
+TUCK_SUB = "Show the meeting brings it back. The others see the guest either way.", "يعيدها زر أظهر الاجتماع. ويرى الآخرون الضيف في الحالتين.", "Mostrar a reunião traz a janela de volta. Os outros veem o convidado de qualquer forma.", "Mostrar la reunión la trae de vuelta. Los demás ven al invitado en ambos casos.", "Afficher la réunion la ramène. Les autres voient l'invité dans tous les cas.", "Meeting zeigen holt es zurück. Die anderen sehen den Gast in jedem Fall.";
 HEAR = "Play the meeting's sound on this computer", "شغّل صوت الاجتماع على هذا الجهاز", "Tocar o som da reunião neste computador", "Reproducir el sonido de la reunión en este equipo", "Jouer le son de la réunion sur cet ordinateur", "Meeting-Ton auf diesem Computer abspielen";
 HEAR_SUB = "The recording has sound either way.", "التسجيل يحتوي على الصوت في الحالتين.", "A gravação tem som de qualquer forma.", "La grabación tiene sonido en ambos casos.", "L'enregistrement a du son dans tous les cas.", "Die Aufnahme hat in jedem Fall Ton.";
 
