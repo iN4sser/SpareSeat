@@ -3,6 +3,7 @@
 mod away;
 pub mod browser;
 mod cdp;
+mod compress;
 pub mod export;
 pub mod hear;
 pub mod library;

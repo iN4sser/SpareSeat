@@ -10,6 +10,7 @@ SpareSeat is MIT licensed. It stands on the work below.
 | [Tauri](https://tauri.app) | Desktop window, installers and updates | MIT or Apache-2.0 |
 | [Leptos](https://leptos.dev) | Interface | MIT |
 | [Symphonia](https://github.com/pdeljanov/Symphonia) | Reading sound from recordings | MPL-2.0 |
+| [Mediabunny](https://mediabunny.dev) 1.66.8, unchanged in `crates/engine/src/page/mediabunny.js` | Making videos smaller | MPL-2.0 |
 | [IBM Plex Sans Arabic](https://github.com/IBM/plex) | Font, with its license in `ui/fonts/OFL.txt` | OFL-1.1 |
 
 Every other Rust library is listed with its exact version in `Cargo.lock`.

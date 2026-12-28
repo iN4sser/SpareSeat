@@ -263,7 +263,7 @@ fn Now() -> impl IntoView {
                         {move || c.t(if phase.get() == Phase::Paused { RESUME } else { PAUSE })}
                     </button>
                 </Show>
-                <Show when=move || phase.get() != Phase::Writing && phase.get() != Phase::Opening>
+                <Show when=move || phase.get() != Phase::Writing && phase.get() != Phase::Opening && !(c.live.get().bare && started())>
                     <button on:click=move |_| order("show")><Icon name="window"/>{move || c.t(if !c.settings.with(|s| s.inside) || c.live.get().platform == Some(Platform::Screen) { SHOW_WINDOW } else if c.live.get().window { WINDOW_BACK } else { WINDOW_OUT })}</button>
                 </Show>
                 <button class="stop" on:click=move |_| order("stop")><Icon name="stop"/>

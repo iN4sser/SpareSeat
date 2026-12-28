@@ -33,6 +33,7 @@ You also need Chrome, Edge, Brave or Chromium.
 - Press the pencil beside a line to correct its words or its speaker. You can rename a speaker everywhere at once.
 - Press the pencil beside a meeting's title to rename it. Its files get the new name too.
 - **Share** hands the recording, the text or both to another app.
+- **Compress video** makes a smaller copy and shows both sizes. The original stays until you press **Replace the original**.
 - **Copy text** copies everything. **Save as** makes a TXT, Markdown, SRT, VTT, HTML or JSON file.
 - **Write again** makes the text anew, for example after you download a better model.
 - **Open folder** shows the video and its files.

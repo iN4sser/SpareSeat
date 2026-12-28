@@ -26,6 +26,43 @@ async fn practice() -> (String, Notes) {
     tokio::spawn(async move { axum::serve(l, app).await.unwrap() });
     (url, notes)
 }
+/// A smaller copy, a new name for both files, and the copy in the place of the original.
+async fn shrinks(m: &Meeting, s: &Settings) {
+    use spareseat_engine::Task;
+    let stopped = Task::new(|_| {});
+    stopped.cancel.store(true, std::sync::atomic::Ordering::Relaxed);
+    assert_eq!(library::compress(&m.id, true, s, &stopped).await.unwrap_err(), "cancelled");
+    for least in [false, true] {
+        let (from, steps) = (Instant::now(), Arc::new(Mutex::new(vec![])));
+        let seen = steps.clone();
+        let c = library::compress(&m.id, least, s, &Task::new(move |p| seen.lock().unwrap().push(p))).await.unwrap();
+        println!("  smaller ({least}): {:?} in {:?}, {} steps", c.sizes, from.elapsed(), steps.lock().unwrap().len());
+        assert!(c.sizes[1] > 20_000 && c.sizes[1] < c.sizes[0] * 9 / 10, "{:?}", c.sizes);
+        assert_eq!(c.video, m.video);
+        // Nothing half done stays behind.
+        assert_eq!(std::fs::read_dir(&m.folder).unwrap().flatten().filter(|f| ["mp4", "webm"].iter().any(|e| f.path().extension().is_some_and(|x| x == *e))).count(), 2);
+        let wav = settings::data_dir().join("small.wav");
+        // Opus, in every WebM and in what Chrome writes on Linux, cannot be read back here.
+        let Ok(long) = sound::convert(Path::new(c.small.as_ref().unwrap()), &wav, &Task::new(|_| {})) else {
+            assert!(cfg!(target_os = "linux") || c.small.unwrap().ends_with("webm"));
+            continue;
+        };
+        assert!((long - m.seconds as f32).abs() < 2.5, "{long} for {}", m.seconds);
+        let mut loud = 0;
+        sound::read_wav(&wav, |b, _, _| {
+            loud += b.iter().any(|x| x.unsigned_abs() > 2000) as u32;
+            Ok(())
+        })
+        .unwrap();
+        assert!(loud >= 8, "{loud} seconds with sound");
+    }
+    let named = library::rename(&m.id, &format!("{} again", m.title), s).unwrap();
+    let small = named.small.clone().unwrap();
+    assert!(Path::new(&small).is_file() && small.contains("again small.") && Path::new(named.video.as_ref().unwrap()).is_file(), "{named:?}");
+    let r = library::replace(&m.id).unwrap();
+    assert!(r.small.is_none() && r.video == named.video && !Path::new(&small).exists(), "{r:?}");
+    assert_eq!(std::fs::metadata(r.video.as_ref().unwrap()).unwrap().len(), named.sizes[1]);
+}
 /// Nobody sees the browser, so a person helps on the picture of the page.
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs a browser"]
@@ -40,7 +77,7 @@ async fn takes_a_helping_hand() {
     let order = Order { invite: Some(Invite { platform: Platform::Teams, url: format!("{url}/help"), passcode: String::new() }), title: String::new(), lang: Lang::En };
     let h = start(s, order, Arc::new(move |e| drop(tx.send(e)))).unwrap();
     let hand = |kind: &str, key: &str| h.send(Cmd::Hand(Hand { kind: kind.into(), key: key.into(), x: 0.5, y: 0.56, by: 100., clicks: 1, number: if key == "Enter" { 13 } else { 0 }, ..Default::default() }));
-    let (mut help, mut pictures) = (false, 0);
+    let (mut help, mut window, mut pictures) = (false, false, 0);
     let end = tokio::time::timeout(Duration::from_secs(60), async {
         while let Some(e) = rx.recv().await {
             match e {
@@ -56,8 +93,13 @@ async fn takes_a_helping_hand() {
                     let h = h.clone();
                     tokio::spawn(async move {
                         tokio::time::sleep(Duration::from_secs(4)).await;
-                        h.send(Cmd::Stop);
+                        h.send(Cmd::Show);
                     });
+                }
+                // The window opens when the person wants it. On a Mac the guest starts over for that.
+                Event::Live(l) if help && l.window && !window => {
+                    window = true;
+                    h.send(Cmd::Stop);
                 }
                 Event::View(_) if help => pictures += 1,
                 Event::Failed(e) => return e,
@@ -69,7 +111,7 @@ async fn takes_a_helping_hand() {
     assert_eq!(end.await.expect("too long"), "cancelled");
     let said = notes.lock().unwrap().clone();
     println!("  {said:?}, {pictures} pictures");
-    assert!(pictures > 0 && ["focus", "typed hi سل", "wheel 1"].iter().all(|n| said.contains(&n.to_string())), "{said:?}");
+    assert!(window && pictures > 0 && ["focus", "typed hi سل", "wheel 1"].iter().all(|n| said.contains(&n.to_string())), "{said:?}");
 }
 async fn attend(s: &Settings, platform: Platform, url: String, passcode: &str) -> std::result::Result<(Meeting, Vec<Phase>, u32), String> {
     let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
@@ -237,5 +279,8 @@ async fn joins_records_and_leaves() {
         assert!(Path::new(new.video.as_ref().unwrap()).is_file() && !Path::new(&file).exists() && !Path::new(&m.folder).exists());
         assert_eq!(Path::new(&new.folder).join(format!("{}.vtt", new.stem)).exists(), !m.lines.is_empty());
         assert_eq!(library::get(&m.id).unwrap(), new);
+        if keep == Keep::Video {
+            shrinks(&new, &s).await;
+        }
     }
 }

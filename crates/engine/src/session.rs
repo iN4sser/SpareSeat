@@ -153,10 +153,10 @@ impl Run {
             "texts": { "ready": t(text::TAB_READY), "how": t(text::TAB_HOW), "choose": t(text::TAB_CHOOSE), "running": t(text::TAB_RUNNING),
                 "keep": t(text::TAB_KEEP), "stop": t(text::STOP), "refused": t(text::TAB_REFUSED) },
         });
-        let mut relay = Relay::start(&setup).await?;
         match invite {
             None => {
-                let window = Window::open(program, Look { account: false, camera: None, tab: None, size: (560, 460), page: &relay.url, app: true, hidden: false }).await?;
+                let mut relay = Relay::start(&setup).await?;
+                let window = Window::open(program, Look { account: false, camera: None, tab: None, size: (560, 460), page: &relay.url, app: true, hidden: false, bare: false }).await?;
                 self.phase(Phase::Help, "choose-screen");
                 let r = self.record(&window, &mut relay, None).await;
                 window.close().await;
@@ -169,49 +169,72 @@ impl Run {
                     let to = film.clone();
                     tokio::task::spawn_blocking(move || picture::camera(&to)).await.map_err(|_| "picture")??;
                 }
-                // Room for the browser's own bars above the page.
-                let size = (self.s.height * 16 / 9, self.s.height + 90);
-                let look = Look { account: self.s.signed_in, camera: self.s.picture.then_some(film.as_path()), tab: Some(&mark), size, page: "about:blank", app: false, hidden: self.s.inside };
-                let window = Window::open(program, look).await?;
-                window.cdp.call(None, "Browser.grantPermissions", json!({ "permissions": ["audioCapture", "videoCapture"] })).await?;
-                let tab = window.tab(&relay.url).await?;
-                window.fit(size.0, self.s.height).await;
-                let g = Guest { invite: i, mark, tab };
-                self.live.window = true;
-                if self.s.inside {
-                    match self.capture(&window, &g, "look").await {
-                        Ok(()) => {
-                            window.hide().await;
-                            self.live.window = false;
-                            eprintln!("out of sight: {}", window.hidden());
-                        }
-                        // Without a picture the person needs the window itself.
-                        Err(e) => eprintln!("look: {e}"),
+                let mut g = Guest { invite: i, mark, tab: String::new() };
+                // Only without any window does a Mac leave the browser out of the Dock.
+                let mut bare = self.s.inside && cfg!(target_os = "macos");
+                let r = loop {
+                    let camera = self.s.picture.then_some(film.as_path());
+                    match self.attend(program, &setup, &mut g, camera, bare).await {
+                        // The person wants to see the window, so the guest starts over in one.
+                        Err(e) if e == "window" => bare = false,
+                        r => break r,
                     }
-                }
-                if self.live.window {
-                    window.show().await;
-                }
-                window.cdp.call(Some(&window.page), "Page.navigate", json!({ "url": g.invite.url })).await?;
-                self.phase(Phase::Asking, "");
-                let r = self.record(&window, &mut relay, Some(g)).await;
-                if !self.over {
-                    // The second press answers "Leave meeting?".
-                    for _ in 0..2 {
-                        if let Ok(place) = window.cdp.eval(&window.page, include_str!("page/leave.js").trim(), false).await {
-                            self.act(&window, &place).await;
-                            tokio::time::sleep(Duration::from_millis(600)).await;
-                        }
-                    }
-                }
-                window.close().await;
+                };
                 let _ = std::fs::remove_file(film);
                 r
             }
         }
     }
 
-    async fn record(&mut self, window: &Window, relay: &mut Relay, guest: Option<Guest>) -> Result<()> {
+    async fn attend(&mut self, program: &Path, setup: &Value, g: &mut Guest, camera: Option<&Path>, bare: bool) -> Result<()> {
+        let mut relay = Relay::start(setup).await?;
+        // Room for the browser's own bars above the page.
+        let size = (self.s.height * 16 / 9, self.s.height + if bare { 0 } else { 90 });
+        let look = Look { account: self.s.signed_in, camera, tab: Some(&g.mark), size, page: "about:blank", app: false, hidden: self.s.inside, bare };
+        let window = Window::open(program, look).await?;
+        window.cdp.call(None, "Browser.grantPermissions", json!({ "permissions": ["audioCapture", "videoCapture"] })).await?;
+        g.tab = window.tab(&relay.url).await?;
+        window.fit(size.0, self.s.height).await;
+        (self.live.window, self.live.bare) = (!bare, bare);
+        if self.s.inside {
+            match self.capture(&window, g, "look").await {
+                // On a Mac a window only opens because the person asked for it.
+                Ok(()) if cfg!(target_os = "macos") && !bare => {}
+                Ok(()) => {
+                    window.hide().await;
+                    self.live.window = false;
+                    eprintln!("out of sight: {}", bare || window.hidden());
+                }
+                // Without a picture the person needs the window itself.
+                Err(e) => {
+                    eprintln!("look: {e}");
+                    if bare {
+                        window.close().await;
+                        return Err("window".into());
+                    }
+                }
+            }
+        }
+        if self.live.window {
+            window.show().await;
+        }
+        window.cdp.call(Some(&window.page), "Page.navigate", json!({ "url": g.invite.url })).await?;
+        self.phase(Phase::Asking, "");
+        let r = self.record(&window, &mut relay, Some(g)).await;
+        if !self.over {
+            // The second press answers "Leave meeting?".
+            for _ in 0..2 {
+                if let Ok(place) = window.cdp.eval(&window.page, include_str!("page/leave.js").trim(), false).await {
+                    self.act(&window, &place).await;
+                    tokio::time::sleep(Duration::from_millis(600)).await;
+                }
+            }
+        }
+        window.close().await;
+        r
+    }
+
+    async fn record(&mut self, window: &Window, relay: &mut Relay, guest: Option<&Guest>) -> Result<()> {
         let mut tick = tokio::time::interval(Duration::from_millis(600));
         tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
         let (opened, mut lobby, mut alone, mut stopping) = (Instant::now(), None::<Instant>, None::<f32>, None::<Instant>);
@@ -227,6 +250,12 @@ impl Run {
                         window.hide().await;
                         self.live.window = false;
                         self.tell();
+                    }
+                    Cmd::Show if window.bare => {
+                        // Starting over would tear a running recording apart.
+                        if self.meeting.is_none() && stopping.is_none() {
+                            return Err("window".into());
+                        }
                     }
                     Cmd::Show => {
                         window.show().await;

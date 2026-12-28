@@ -33,6 +33,7 @@ También necesitas Chrome, Edge, Brave o Chromium.
 - Pulsa el lápiz junto a una línea para corregir las palabras o quién habla. Puedes cambiar un nombre en todo el texto a la vez.
 - Pulsa el lápiz junto al título para cambiar el nombre de una reunión. Sus archivos también cambian de nombre.
 - **Compartir** pasa la grabación, el texto o ambos a otra aplicación.
+- **Comprimir video** crea una copia más pequeña y muestra ambos tamaños. El original se queda hasta que pulses **Reemplazar el original**.
 - **Copiar texto** lo copia todo. **Guardar como** crea un archivo TXT, Markdown, SRT, VTT, HTML o JSON.
 - **Escribir de nuevo** rehace el texto, por ejemplo después de descargar un modelo mejor.
 - **Abrir carpeta** muestra el vídeo y sus archivos.

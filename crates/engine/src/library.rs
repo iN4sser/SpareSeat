@@ -48,6 +48,8 @@ pub fn new(s: &Settings, title: &str, platform: Platform) -> Meeting {
         folder: folder.to_string_lossy().into_owned(),
         stem,
         video: None,
+        small: None,
+        sizes: [0; 2],
         sound: None,
         spoken: String::new(),
         lines: vec![],
@@ -90,8 +92,11 @@ fn move_files(m: &mut Meeting, s: &Settings) -> Result<()> {
         .flatten()
         .flatten()
         .map(|e| e.path())
-        .filter(|f| f.is_file() && f.file_stem().is_some_and(|n| n.to_string_lossy() == m.stem))
-        .map(|f| (f.clone(), new.join(f.extension().map_or(stem.clone(), |e| format!("{stem}.{}", e.to_string_lossy())))))
+        .filter(|f| f.is_file() && carries(f, &m.stem))
+        .map(|f| {
+            let name = format!("{stem}{}", if carries(&f, &small(&m.stem)) { SMALL } else { "" });
+            (f.clone(), new.join(f.extension().map_or(name.clone(), |e| format!("{name}.{}", e.to_string_lossy()))))
+        })
         .collect();
     for (i, (a, b)) in files.iter().enumerate() {
         if let Err(e) = shift(a, b) {
@@ -104,19 +109,87 @@ fn move_files(m: &mut Meeting, s: &Settings) -> Result<()> {
             return Err(e);
         }
     }
-    if let Some(v) = m.video.as_ref().map(PathBuf::from).filter(|v| v.parent() == Some(&old))
-        && let Some((_, to)) = files.iter().find(|f| f.0.file_name() == v.file_name())
-    {
-        m.video = Some(to.to_string_lossy().into_owned());
+    for v in [&mut m.video, &mut m.small] {
+        if let Some(f) = v.as_ref().map(PathBuf::from).filter(|v| v.parent() == Some(&old))
+            && let Some((_, to)) = files.iter().find(|x| x.0.file_name() == f.file_name())
+        {
+            *v = Some(to.to_string_lossy().into_owned());
+        }
     }
     m.folder = new.to_string_lossy().into_owned();
     m.stem = stem;
     Ok(())
 }
+fn bin(files: &[PathBuf]) -> Result<()> {
+    #[allow(unused_mut)]
+    let mut t = trash::TrashContext::default();
+    // The other way asks the person for control over the Finder.
+    #[cfg(target_os = "macos")]
+    trash::macos::TrashContextExtMacos::set_delete_method(&mut t, trash::macos::DeleteMethod::NsFileManager);
+    t.delete_all(files).map_err(|_| "trash".into())
+}
+const SMALL: &str = " small";
+fn small(stem: &str) -> String {
+    format!("{stem}{SMALL}")
+}
+/// True for files with this meeting's name, the smaller copy included.
+fn carries(f: &Path, stem: &str) -> bool {
+    f.file_stem().is_some_and(|n| n.to_string_lossy() == stem || n.to_string_lossy() == small(stem))
+}
+/// Makes a smaller copy of the video beside the original.
+pub async fn compress(id: &str, least: bool, s: &Settings, task: &Task) -> Result<Meeting> {
+    let m = get(id)?;
+    let from = m.video.map(PathBuf::from).filter(|v| v.is_file()).ok_or("missing-file")?;
+    let browser = crate::browser::choose(&s.browser)?;
+    let end = if from.extension().is_some_and(|e| e.eq_ignore_ascii_case("webm")) { "webm" } else { "mp4" };
+    let folder = PathBuf::from(&m.folder);
+    std::fs::create_dir_all(&folder).map_err(|e| settings::lost(&folder, e))?;
+    let part = folder.join(format!("{}.{end}", token()));
+    let done = crate::compress::run(&browser, &from, &part, least, task).await;
+    let size = |f: &Path| std::fs::metadata(f).map_or(0, |d| d.len());
+    let sizes = [size(&from), size(&part)];
+    let done = done.and_then(|_| if sizes[1] * 20 > sizes[0] * 19 { Err("small-already".into()) } else { Ok(()) });
+    let end = done.and_then(|_| {
+        // The meeting may have got a new name meanwhile.
+        let mut m = get(id)?;
+        let to = Path::new(&m.folder).join(format!("{}.{end}", small(&m.stem)));
+        settings::patient(&to, || std::fs::rename(&part, &to))?;
+        (m.small, m.sizes) = (Some(to.to_string_lossy().into_owned()), sizes);
+        save(&m)?;
+        Ok(m)
+    });
+    if end.is_err() {
+        let _ = std::fs::remove_file(&part);
+    }
+    end
+}
+/// The smaller copy takes the place of the original, which goes to the trash.
+pub fn replace(id: &str) -> Result<Meeting> {
+    let mut m = get(id)?;
+    let copy = m.small.clone().map(PathBuf::from).filter(|f| f.is_file()).ok_or("missing-file")?;
+    let old = m.video.clone().map(PathBuf::from).ok_or("missing-file")?;
+    // A file that the person brought in is theirs and stays.
+    if old.parent() != Some(Path::new(&m.folder)) || !carries(&old, &m.stem) {
+        return Err("protected".into());
+    }
+    if old.exists() {
+        bin(&[old])?;
+    }
+    let to = Path::new(&m.folder).join(format!("{}.{}", m.stem, copy.extension().unwrap_or_default().to_string_lossy()));
+    // The copy counts from here on, even if its name stays.
+    m.video = Some(copy.to_string_lossy().into_owned());
+    m.small = None;
+    save(&m)?;
+    if settings::patient(&to, || std::fs::rename(&copy, &to)).is_ok() {
+        m.video = Some(to.to_string_lossy().into_owned());
+        save(&m)?;
+    }
+    Ok(m)
+}
 /// Takes over a new name that the person gave while this meeting was being worked on.
 pub fn follow(m: &mut Meeting) {
     if let Ok(now) = get(&m.id) {
-        (m.title, m.folder, m.stem, m.video) = (now.title, now.folder, now.stem, now.video);
+        (m.title, m.folder, m.stem, m.video, m.small, m.sizes) = (now.title, now.folder, now.stem, now.video, now.small, now.sizes);
     }
 }
 /// Corrects one line. An empty text removes it. A new name can go to every line of that speaker.
@@ -156,12 +229,12 @@ fn refresh(m: &Meeting, s: &Settings) -> Result<()> {
 pub fn delete(id: &str) -> Result<()> {
     let m = get(id)?;
     let folder = Path::new(&m.folder);
-    let mut files: Vec<PathBuf> = m.video.iter().map(PathBuf::from).collect();
+    let mut files: Vec<PathBuf> = m.video.iter().chain(&m.small).map(PathBuf::from).collect();
     files.extend(spareseat_shared::EXPORTS.iter().map(|k| folder.join(format!("{}.{k}", m.stem))));
     // Only files that carry this meeting's name, inside its own folder.
-    files.retain(|f| f.exists() && f.parent() == Some(folder) && f.file_stem().is_some_and(|n| n.to_string_lossy() == m.stem));
+    files.retain(|f| f.exists() && f.parent() == Some(folder) && carries(f, &m.stem));
     if !files.is_empty() {
-        trash::delete_all(&files).map_err(|_| "trash")?;
+        bin(&files)?;
     }
     if folder.file_name().is_some_and(|n| n.to_string_lossy() == m.stem) {
         // Goes only when nothing else is inside.

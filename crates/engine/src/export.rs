@@ -160,6 +160,8 @@ mod tests {
             folder: String::new(),
             stem: "plan".into(),
             video: None,
+            small: None,
+            sizes: [0; 2],
             sound: None,
             spoken: "en".into(),
             lines: vec![l(0., 2., "Sara", "Hello."), l(2.5, 4., "Sara", "Shall we start?"), l(3661.5, 3663., "", "نعم")],

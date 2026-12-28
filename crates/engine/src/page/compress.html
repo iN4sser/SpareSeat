@@ -1,0 +1,42 @@
+<!doctype html><meta charset="utf-8"><title>SpareSeat</title>
+<script type="module">
+import { ALL_FORMATS, Conversion, Input, Mp4OutputFormat, Output, StreamTarget, UrlSource, WebMOutputFormat, canEncodeAudio, canEncodeVideo } from './mediabunny.js';
+const o = SETUP;
+const send = async (to, body) => { if (!(await fetch(to, { method: 'POST', body })).ok) throw Error('disk'); };
+const step = s => send('say', 'step ' + s).catch(() => {});
+step('open');
+try {
+  const input = new Input({ source: new UrlSource(new URL('in', location).href), formats: ALL_FORMATS });
+  const video = await input.getPrimaryVideoTrack(), audio = await input.getPrimaryAudioTrack();
+  if (!video) throw Error('no-video');
+  const { displayWidth: w, displayHeight: h } = video;
+  // Meetings are mostly still pictures, so few bits go a long way.
+  const height = Math.min(h, o.small ? 540 : 1080) & ~1, width = Math.round(w * height / h / 2) * 2;
+  step('read');
+  const seconds = await input.computeDuration();
+  const now = o.bytes * 8 / seconds - (audio ? 96000 : 0);
+  const bitrate = Math.round(Math.max(60000, Math.min(width * height * (o.small ? 0.18 : 0.35), now * (o.small ? 0.25 : 0.5))));
+  const codecs = o.mp4 ? ['avc', 'vp9'] : ['vp9', 'vp8'];
+  const can = await Promise.all(codecs.map(c => canEncodeVideo(c, { width, height, bitrate })));
+  const codec = codecs.find((_, i) => can[i]);
+  if (!codec) throw Error('compress');
+  step('choose');
+  const voice = o.mp4 ? 'aac' : 'opus', rate = o.small ? 32000 : 64000, channels = o.small ? 1 : audio?.numberOfChannels;
+  const output = new Output({
+    format: o.mp4 ? new Mp4OutputFormat({ fastStart: false }) : new WebMOutputFormat(),
+    target: new StreamTarget(new WritableStream({ write: c => send('out?' + c.position, c.data) }), { chunked: true, chunkSize: 1 << 20 }),
+  });
+  const work = await Conversion.init({
+    input, output, showWarnings: false,
+    video: { codec, bitrate, width, height, fit: 'fill', forceTranscode: true, keyFrameInterval: 5, ...(o.small && { frameRate: 10 }) },
+    // Sound that this browser cannot write stays as it is.
+    audio: audio && await canEncodeAudio(voice, { bitrate: rate, numberOfChannels: channels, sampleRate: audio.sampleRate }) ? { codec: voice, bitrate: rate, numberOfChannels: channels, forceTranscode: true } : {},
+  });
+  if (!work.isValid || work.discardedTracks.length) throw Error('compress ' + work.discardedTracks.map(d => d.reason));
+  step('work');
+  let last = 0;
+  work.onProgress = p => { if (performance.now() - last > 200) { last = performance.now(); send('say', String(p)).catch(() => {}); } };
+  await work.execute();
+  await send('say', 'done');
+} catch (e) { await send('say', 'error ' + (e?.message ?? e)).catch(() => {}); }
+</script>

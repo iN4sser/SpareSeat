@@ -33,6 +33,7 @@ Du brauchst außerdem Chrome, Edge, Brave oder Chromium.
 - Klicke auf den Stift neben einer Zeile, um Wörter oder Sprecher zu verbessern. Einen Namen kannst du überall auf einmal ändern.
 - Klicke auf den Stift neben dem Titel, um ein Meeting umzubenennen. Seine Dateien bekommen den neuen Namen auch.
 - **Teilen** gibt die Aufnahme, den Text oder beides an ein anderes Programm weiter.
+- **Video verkleinern** erstellt eine kleinere Kopie und zeigt beide Größen. Das Original bleibt, bis du **Original ersetzen** drückst.
 - **Text kopieren** kopiert alles. **Speichern als** erstellt eine Datei als TXT, Markdown, SRT, VTT, HTML oder JSON.
 - **Neu schreiben** erstellt den Text noch einmal, zum Beispiel mit einem besseren Modell.
 - **Ordner öffnen** zeigt das Video und seine Dateien.

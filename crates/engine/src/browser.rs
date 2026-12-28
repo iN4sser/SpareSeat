@@ -106,6 +106,8 @@ pub struct Look<'a> {
     pub app: bool,
     /// The person does not want to see this window.
     pub hidden: bool,
+    /// The browser runs without any window at all, and tells the sites so.
+    pub bare: bool,
 }
 pub struct Window {
     pub cdp: Cdp,
@@ -114,6 +116,7 @@ pub struct Window {
     child: Child,
     /// The browser's own process. It may not be the one that was started.
     pid: u32,
+    pub bare: bool,
 }
 impl Window {
     pub async fn open(browser: &Path, look: Look<'_>) -> Result<Window> {
@@ -129,6 +132,10 @@ impl Window {
             }
         }
         Err(last)
+    }
+    /// A browser without a window that does some work on a page of ours.
+    pub async fn worker(browser: &Path, page: &str) -> Result<Window> {
+        Window::with(browser, &Look { account: false, camera: None, tab: None, size: (800, 600), page, app: false, hidden: true, bare: true }, "worker").await
     }
     async fn with(browser: &Path, look: &Look<'_>, name: &str) -> Result<Window> {
         let dir = profile(browser, name);
@@ -155,7 +162,9 @@ impl Window {
             // Only the older window system lets SpareSeat take the window away.
             c.arg("--ozone-platform=x11");
         }
-        if cfg!(target_os = "macos") {
+        if look.bare {
+            c.arg("--headless=new");
+        } else if cfg!(target_os = "macos") {
             c.args(["-AppleLanguages", "(en-US)"]);
         }
         if let Some(t) = look.tab {
@@ -203,7 +212,7 @@ impl Window {
             let page = t["targetInfos"].as_array().and_then(|l| l.iter().find(|t| t["type"] == "page" && !t["url"].as_str().unwrap_or("").starts_with("devtools")));
             if let Some(target) = page.and_then(|t| t["targetId"].as_str()) {
                 let page = cdp.attach(target).await?;
-                return Ok(Window { target: target.to_owned(), page, cdp, child, pid });
+                return Ok(Window { target: target.to_owned(), page, cdp, child, pid, bare: look.bare });
             }
             tokio::time::sleep(Duration::from_millis(100)).await;
         }
@@ -224,6 +233,9 @@ impl Window {
     }
     /// Puts the window out of sight. A recorded tab goes on drawing.
     pub async fn hide(&self) {
+        if self.bare {
+            return;
+        }
         away::put(self.pid);
         if cfg!(target_os = "linux") && !away::is_put(self.pid) {
             // A desktop that lets nobody touch windows can at least make it small.

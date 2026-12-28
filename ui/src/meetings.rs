@@ -129,6 +129,23 @@ pub fn Detail(id: String) -> impl IntoView {
             }
         });
     };
+    let video = Memo::new(move |_| meeting.with(|m| m.as_ref().and_then(|m| m.video.clone()).is_some_and(|f| ["mp4", "webm", "mov"].iter().any(|e| f.to_lowercase().ends_with(e)))));
+    let small = Memo::new(move |_| meeting.with(|m| m.as_ref().filter(|m| m.small.is_some()).map(|m| (m.sizes, m.platform != Platform::File))));
+    let compress = move |least: bool| {
+        spawn(async move {
+            if let Some(m) = c.track::<Meeting>("compress", "compress", args! { id: id.get_value(), least: least }).await {
+                let _ = meeting.try_set(Some(m));
+            }
+        });
+    };
+    let replace = move |_| {
+        spawn(async move {
+            if let Some(m) = c.check(call::<Meeting>("replace", args! { id: id.get_value() }).await) {
+                let _ = meeting.try_set(Some(m));
+                c.say(REPLACED);
+            }
+        });
+    };
     let run = move |cmd: &'static str, more: Option<String>, then: Option<Tx>| {
         spawn(async move {
             if c.check(call::<()>(cmd, args! { id: id.get_value(), kind: more }).await).is_some()
@@ -193,6 +210,18 @@ pub fn Detail(id: String) -> impl IntoView {
                         </select>
                     </label>
                 </Show>
+                <Show when=move || video.get() && c.progress("compress").is_none()>
+                    <label class="menu"><Icon name="shrink"/>
+                        <select aria-label=move || c.t(COMPRESS) on:change=move |e| {
+                            compress(event_target_value(&e) == "least");
+                            event_target::<web_sys::HtmlElement>(&e).first_again();
+                        }>
+                            <option value="" selected disabled>{move || c.t(COMPRESS)}</option>
+                            <option value="smaller">{move || c.t(SMALLER)}</option>
+                            <option value="least">{move || c.t(SMALLEST)}</option>
+                        </select>
+                    </label>
+                </Show>
                 <button on:click=move |_| run("open_folder", None, None)><Icon name="folder"/>{move || c.t(FOLDER)}</button>
                 <Show when=move || has_sound.get() && c.progress("write").is_none()>
                     <button class:primary=move || lines.with(|l| l.is_empty()) title=move || c.t(WRITE_AGAIN_SUB) on:click=write><Icon name="redo"/>{move || c.t(if lines.with(|l| l.is_empty()) { WRITE } else { WRITE_AGAIN })}</button>
@@ -203,6 +232,12 @@ pub fn Detail(id: String) -> impl IntoView {
                 <div class="ask" role="alertdialog"><p>{move || c.t(DELETE_ASK)}</p>
                     <button class="stop" on:click=delete>{move || c.t(DELETE)}</button><button on:click=move |_| asking.set(false)>{move || c.t(CANCEL)}</button></div>
             </Show>
+            <Show when=move || c.progress("compress").is_some()><p class="soft">{move || c.t(COMPRESSING)}</p><Progress id="compress".into()/></Show>
+            {move || small.get().filter(|_| c.progress("compress").is_none()).map(|([before, after], own)| view! {
+                <div class="ask"><p>{move || c.t(SMALL_DONE)}" "<b class="num" dir="ltr">{format!("{} → {}", size(before), size(after))}</b><br/>
+                    <small>{move || c.t(if own { SMALL_SUB } else { SMALL_SUB_FILE })}</small></p>
+                    {own.then(|| view! { <button on:click=replace>{move || c.t(REPLACE)}</button> })}</div>
+            })}
             <Show when=move || c.progress("write").is_some()><Progress id="write".into()/></Show>
             <Show when=move || !lines.with(|l| l.is_empty()) fallback=move || view! { <Show when=move || meeting.with(|m| m.as_ref().is_some_and(|m| m.trouble.is_none()))><p class="soft">{move || c.t(NO_TEXT)}</p></Show> }>
                 <label class="search"><Icon name="search"/><input type="search" aria-label=move || c.t(SEARCH) placeholder=move || c.t(SEARCH) prop:value=query on:input=move |e| query.set(event_target_value(&e))/></label>
@@ -215,6 +250,10 @@ pub fn Detail(id: String) -> impl IntoView {
             </Show>
         </Show>
     }
+}
+fn size(bytes: u64) -> String {
+    let mb = bytes as f64 / 1e6;
+    if mb >= 100. { format!("{mb:.0} MB") } else { format!("{:.1} MB", mb.max(0.1)) }
 }
 trait First {
     fn first_again(&self);

@@ -307,7 +307,7 @@ async fn share(window: tauri::WebviewWindow, id: String, what: String, spot: sha
     blocking(move || {
         let mut files = vec![];
         if what != "text" {
-            files.push(m.video.iter().chain(&m.sound).map(PathBuf::from).find(|f| f.is_file()).ok_or("missing-file")?);
+            files.push(m.small.iter().chain(&m.video).chain(&m.sound).map(PathBuf::from).find(|f| f.is_file()).ok_or("missing-file")?);
         }
         if what != "recording" {
             files.push(export::write(&m, "txt", stamps)?);
@@ -332,6 +332,23 @@ async fn delete(id: String) -> Result<()> {
 async fn write_down(app: AppHandle, id: String) -> Result<Meeting> {
     let s = app.state::<App>().get().settings.clone();
     tracked(app, "write", move |t| library::write_down(&id, &s, t)).await
+}
+#[tauri::command]
+async fn compress(app: AppHandle, id: String, least: bool) -> Result<Meeting> {
+    // Both need the whole computer, and the recording cannot wait.
+    let s = {
+        let state = app.state::<App>();
+        let i = state.get();
+        if i.session.is_some() {
+            return Err("busy".into());
+        }
+        i.settings.clone()
+    };
+    tracked(app, "compress", move |t| tauri::async_runtime::block_on(library::compress(&id, least, &s, t))).await
+}
+#[tauri::command]
+async fn replace(id: String) -> Result<Meeting> {
+    blocking(move || library::replace(&id)).await
 }
 #[tauri::command]
 async fn import(app: AppHandle, dropped: bool) -> Result<Option<Meeting>> {
@@ -478,7 +495,7 @@ fn main() {
         .manage(update::Pending::default())
         .invoke_handler(tauri::generate_handler![
             begin, save_settings, reset_settings, join, record_screen, which, order, add_plan, remove_plan, meetings, meeting, rename,
-            hand, share, edit, delete, write_down, import, export_as, copy, play, open_folder, pick_folder, pick_browser, pick_picture, remove_picture,
+            hand, share, edit, delete, write_down, compress, replace, import, export_as, copy, play, open_folder, pick_folder, pick_browser, pick_picture, remove_picture,
             install_model, remove_model, cancel, sign_in, sign_out, open_site, update::check_update, update::install_update
         ])
         .setup(|app| {

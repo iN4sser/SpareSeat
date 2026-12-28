@@ -33,6 +33,7 @@ Você também precisa do Chrome, Edge, Brave ou Chromium.
 - Clique no lápis ao lado de uma linha para corrigir as palavras ou quem fala. Dá para renomear uma pessoa em todo o texto.
 - Clique no lápis ao lado do título para renomear uma reunião. Os arquivos também recebem o novo nome.
 - **Compartilhar** envia a gravação, o texto ou os dois para outro aplicativo.
+- **Comprimir vídeo** cria uma cópia menor e mostra os dois tamanhos. O original fica até você clicar em **Substituir o original**.
 - **Copiar texto** copia tudo. **Salvar como** cria um arquivo TXT, Markdown, SRT, VTT, HTML ou JSON.
 - **Escrever de novo** refaz o texto, por exemplo depois de baixar um modelo melhor.
 - **Abrir pasta** mostra o vídeo e os arquivos.

@@ -46,6 +46,7 @@ The [tutorial](docs/en.md) shows each step with pictures: [العربية](docs/
 | **Opens old recordings** | MP4, MOV, M4A, MP3, WAV, FLAC, and transcripts from Teams or Zoom (VTT, SRT) |
 | **Keeps it in order** | Search every meeting, correct words, rename a speaker everywhere, rename a meeting with its files, write the text again with a better model |
 | **Shares it** | Hands the recording, the text or both to another app through the Windows or macOS share window. On Linux the folder opens with the files. Nothing is uploaded by SpareSeat |
+| **Compresses the video** | Makes a much smaller copy on your computer, shows both sizes, and keeps the original unless you replace it |
 | **Saves the text** | TXT, Markdown, SRT, VTT, HTML and JSON |
 
 ## Settings

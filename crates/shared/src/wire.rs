@@ -166,6 +166,8 @@ pub struct Live {
     pub note: String,
     /// The meeting's own browser window can be seen.
     pub window: bool,
+    /// The browser runs without any window, so there is none to open while it records.
+    pub bare: bool,
 }
 /// What the person does on the picture of the meeting. Places go from 0 to 1.
 #[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
@@ -208,6 +210,11 @@ pub struct Meeting {
     pub stem: String,
     #[serde(default)]
     pub video: Option<String>,
+    /// A smaller copy of the video, and the bytes of both.
+    #[serde(default)]
+    pub small: Option<String>,
+    #[serde(default)]
+    pub sizes: [u64; 2],
     #[serde(default)]
     pub sound: Option<String>,
     #[serde(default)]
