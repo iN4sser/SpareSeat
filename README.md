@@ -41,7 +41,7 @@ The [tutorial](docs/en.md) shows each step with pictures: [العربية](docs/
 | **Joins for you** | Teams, Google Meet and Zoom, from a link or a whole invitation, now or at a time you choose |
 | **Records** | Video and sound, sound only, or text only. 720p to 4K, MP4 or WebM |
 | **Writes it down** | With a Whisper speech model on your computer, or from the meeting's own captions. 30 languages to choose from, or found out by itself. Can translate to English |
-| **Knows who spoke** | Speaker names come from the meeting's captions |
+| **Knows who spoke** | Speaker names come from the person the meeting page marks as speaking, or from its captions |
 | **Records your screen** | For a meeting you are in yourself, in any app, with your microphone if you like |
 | **Opens old recordings** | MP4, MOV, M4A, MP3, WAV, FLAC, and transcripts from Teams or Zoom (VTT, SRT) |
 | **Keeps it in order** | Search every meeting, correct words, rename a speaker everywhere, write the text again with a better model |

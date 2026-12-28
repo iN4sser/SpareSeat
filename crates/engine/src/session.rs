@@ -77,6 +77,10 @@ pub fn start(s: Settings, order: Order, on: On) -> Result<Handle> {
             lines: Default::default(),
             voices: Default::default(),
             captions: Default::default(),
+            speaker: String::new(),
+            shown: None,
+            marks: false,
+            kept: 0.,
             loud: 0,
             over: false,
         };
@@ -108,6 +112,13 @@ struct Run {
     lines: Arc<Mutex<Vec<Line>>>,
     voices: Arc<Mutex<hear::Voices>>,
     captions: hear::Captions,
+    /// Whom the page marks as speaking right now, and whether it ever marked anyone.
+    speaker: String,
+    marks: bool,
+    /// The newest caption at the last look.
+    shown: Option<(String, String)>,
+    /// When the names were last saved.
+    kept: f32,
     /// The last moment with sound, in samples.
     loud: u64,
     /// The meeting ended by itself, so there is nothing to leave.
@@ -374,7 +385,8 @@ impl Run {
         let wav = library::sound_file(&m.id);
         self.wav = Some(sound::wav(&wav, self.channels as u16)?);
         m.sound = Some(wav.to_string_lossy().into_owned());
-        self.voices.lock().unwrap().me = if self.s.name.is_empty() { text::ME.get(self.order.lang).to_owned() } else { self.s.name.clone() };
+        m.me = if self.s.name.is_empty() { text::ME.get(self.order.lang).to_owned() } else { self.s.name.clone() };
+        self.voices.lock().unwrap().me = m.me.clone();
         if library::listens(&self.s) {
             match models::ready(&self.s.model) {
                 Some(model) => {
@@ -420,10 +432,31 @@ impl Run {
         }
         let now = self.now();
         let shown: Vec<(String, String)> = v["lines"].as_array().into_iter().flatten().map(|l| (l["who"].as_str().unwrap_or("").to_owned(), l["text"].as_str().unwrap_or("").to_owned())).collect();
-        let speaker = v["speaker"].as_str().filter(|s| !s.is_empty()).map(str::to_owned);
-        let shown: Vec<_> = shown.into_iter().map(|(w, t)| (if w.is_empty() { speaker.clone().unwrap_or_default() } else { w }, t)).collect();
-        if self.s.names && let Some(name) = shown.last().map(|s| s.0.clone()).filter(|n| !n.is_empty()).or(speaker) {
-            self.voices.lock().unwrap().names.push((now, name));
+        // Two can speak at once. Whoever spoke already stays the speaker.
+        let marked: Vec<&str> = v["speaking"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
+        let speaker = marked.iter().find(|n| **n == self.speaker).or(marked.first()).map(|n| (*n).to_owned());
+        self.marks |= speaker.is_some();
+        self.speaker = speaker.clone().unwrap_or_default();
+        let shown: Vec<_> = shown.into_iter().map(|(w, t)| (if w.is_empty() { self.speaker.clone() } else { w }, t)).collect();
+        let last = shown.last().filter(|s| !s.0.is_empty()).cloned();
+        let grew = last.is_some() && last != self.shown;
+        self.shown = last.clone();
+        if self.s.names {
+            let mut voices = self.voices.lock().unwrap();
+            // The mark on the page is on time, captions come a little after the voice.
+            if let Some(name) = speaker {
+                voices.show(now - 0.8, now, &name);
+            } else if let Some((name, _)) = last.filter(|_| grew && !self.marks) {
+                voices.show(now - 1.8, now - 0.6, &name);
+            } else if let Some(name) = v["only"].as_str().filter(|_| !self.marks && self.shown.is_none()) {
+                voices.show(now - 0.8, now, name);
+            }
+            // Kept now and then, so a crash loses no names either.
+            if let Some(m) = self.meeting.as_mut().filter(|_| now - self.kept > 20.) {
+                self.kept = now;
+                m.turns = voices.turns.clone();
+                let _ = library::save(m);
+            }
         }
         if self.s.source == Source::Captions {
             let done = self.captions.see(now, &shown);
@@ -452,6 +485,7 @@ impl Run {
         if let Some(v) = m.video.clone().filter(|v| v.ends_with(".webm")) {
             let _ = sound::add_length(Path::new(&v), self.now());
         }
+        m.turns = self.voices.lock().unwrap().turns.clone();
         let left = self.captions.finish();
         self.keep_lines(left);
         let _ = library::save(&m);

@@ -192,9 +192,22 @@ pub struct Meeting {
     pub spoken: String,
     #[serde(default)]
     pub lines: Vec<Line>,
+    /// Who the meeting showed as speaking, kept so that the text can be written again with names.
+    #[serde(default)]
+    pub turns: Vec<Turn>,
+    /// The name of the person at this computer's microphone.
+    #[serde(default)]
+    pub me: String,
     /// What went wrong, as a code.
     #[serde(default)]
     pub trouble: Option<String>,
+}
+/// Somebody speaks, from one second to another.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct Turn {
+    pub from: f32,
+    pub to: f32,
+    pub who: String,
 }
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]

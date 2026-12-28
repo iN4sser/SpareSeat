@@ -146,6 +146,15 @@ async fn joins_records_and_leaves() {
         }
         if source == Source::Captions {
             assert_eq!((m.lines[0].who.as_str(), m.lines[0].text.as_str()), ("Omar", "And so my fellow Americans"));
+            assert!(!m.turns.is_empty() && m.turns.iter().all(|t| t.who == "Omar Haddad"), "{:?}", m.turns);
+            // The app was closed before any text came, and the text is made later: the names are still there.
+            if hears {
+                library::save(&Meeting { lines: vec![], ..m.clone() }).unwrap();
+                let again = library::write_down(&m.id, &s, &spareseat_engine::Task::new(|_| {})).unwrap();
+                println!("  again: {:?}", again.lines);
+                assert!(!again.lines.is_empty() && again.lines.iter().all(|l| l.who == "Omar Haddad"), "{:?}", again.lines);
+                library::save(&m).unwrap();
+            }
         } else if hears {
             let text = m.lines.iter().map(|l| l.text.to_lowercase()).collect::<String>();
             assert!(text.contains("ask not what your country can do for you"), "{text}");

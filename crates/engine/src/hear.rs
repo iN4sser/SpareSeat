@@ -1,6 +1,6 @@
 //! Turns speech into text with Whisper, on this computer.
 use crate::{Result, sound::RATE};
-use spareseat_shared::{Line, Settings};
+use spareseat_shared::{Line, Settings, Turn};
 use std::{
     ffi::c_void,
     path::Path,
@@ -89,8 +89,7 @@ impl Cutter {
 pub struct Voices {
     /// Loudness of the meeting and of the microphone, ten times a second.
     pub levels: Vec<(f32, f32)>,
-    /// A name that the meeting showed, and the second it did.
-    pub names: Vec<(f32, String)>,
+    pub turns: Vec<Turn>,
     /// What to call the person at the microphone.
     pub me: String,
 }
@@ -111,19 +110,27 @@ impl Voices {
             return self.me.clone();
         }
         let mut time: Vec<(&str, f32)> = Vec::new();
-        for (i, (t, name)) in self.names.iter().enumerate() {
-            // Captions come a little after the voice.
-            let from = t - 1.2;
-            let to = self.names.get(i + 1).map_or(f32::MAX, |n| n.0 - 1.2).min(from + 6.);
-            let shared = to.min(end) - from.max(start);
-            if shared > 0. {
-                match time.iter_mut().find(|x| x.0 == name) {
-                    Some(x) => x.1 += shared,
-                    None => time.push((name, shared)),
+        for t in &self.turns {
+            let shared = t.to.min(end) - t.from.max(start);
+            // The page is a little early or late now and then, so the nearest name counts too, but far less.
+            let weight = if shared > 0. { 10. + shared } else { 2. + shared };
+            if weight > 0. {
+                match time.iter_mut().find(|x| x.0 == t.who) {
+                    Some(x) if weight > 10. && x.1 > 10. => x.1 += shared,
+                    Some(x) => x.1 = x.1.max(weight),
+                    None => time.push((&t.who, weight)),
                 }
             }
         }
         time.into_iter().max_by(|a, b| a.1.total_cmp(&b.1)).map(|x| x.0.to_owned()).unwrap_or_default()
+    }
+    /// The meeting shows somebody as speaking. Looks that follow each other make one turn.
+    pub fn show(&mut self, from: f32, to: f32, who: &str) {
+        let from = from.max(0.);
+        match self.turns.last_mut() {
+            Some(t) if t.who == who && from - t.to < 1.5 => t.to = to.max(t.to),
+            _ => self.turns.push(Turn { from, to, who: who.to_owned() }),
+        }
     }
 }
 
@@ -406,9 +413,17 @@ mod tests {
     fn names_follow_the_voice() {
         let mut v = Voices { me: "Me".into(), ..Default::default() };
         v.levels = [vec![(0.2, 0.); 100], vec![(0.01, 0.2); 50]].concat();
-        v.names = vec![(1.5, "Sara".into()), (6., "Omar".into())];
+        for t in 0..8 {
+            v.show(t as f32 * 0.6, t as f32 * 0.6 + 0.6, "Sara");
+        }
+        v.show(5.5, 8., "Omar");
+        assert_eq!(v.turns.len(), 2);
         assert_eq!(v.who(0.5, 4.), "Sara");
         assert_eq!(v.who(5.5, 9.), "Omar");
+        assert_eq!(v.who(4., 9.), "Omar");
+        assert_eq!(v.who(8.5, 9.5), "Omar");
         assert_eq!(v.who(10.5, 14.), "Me");
+        v.levels.clear();
+        assert_eq!(v.who(12., 14.), "");
     }
 }

@@ -135,6 +135,7 @@ DELETE_ASK = "Delete this meeting? Its files go to the trash.", "حذف هذا �
 DELETED = "Deleted", "تم الحذف", "Excluída", "Eliminada", "Supprimée", "Gelöscht";
 EDIT = "Edit", "تعديل", "Editar", "Editar", "Modifier", "Bearbeiten";
 SPEAKER = "Speaker", "المتحدث", "Quem fala", "Quién habla", "Intervenant", "Sprecher";
+NAME_ALL = "Use this name for every line without one", "استخدم هذا الاسم لكل سطر بلا اسم", "Usar este nome em todas as linhas sem nome", "Usar este nombre en todas las líneas sin nombre", "Utiliser ce nom pour toutes les lignes sans nom", "Diesen Namen für alle Zeilen ohne Namen nehmen";
 EVERYWHERE = "Rename this speaker everywhere", "غيّر اسم هذا المتحدث في كل النص", "Renomear em todo o texto", "Cambiar el nombre en todo el texto", "Renommer partout", "Überall umbenennen";
 NO_TEXT = "This meeting has no text yet.", "لا يوجد نص لهذا الاجتماع بعد.", "Esta reunião ainda não tem texto.", "Esta reunión todavía no tiene texto.", "Cette réunion n'a pas encore de texte.", "Dieses Meeting hat noch keinen Text.";
 

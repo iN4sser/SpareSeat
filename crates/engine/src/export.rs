@@ -157,6 +157,8 @@ mod tests {
             sound: None,
             spoken: "en".into(),
             lines: vec![l(0., 2., "Sara", "Hello."), l(2.5, 4., "Sara", "Shall we start?"), l(3661.5, 3663., "", "نعم")],
+            turns: vec![],
+            me: String::new(),
             trouble: None,
         }
     }

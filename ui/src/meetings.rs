@@ -178,7 +178,7 @@ fn LineRow(index: usize, line: Line, now: RwSignal<f32>, editing: RwSignal<Optio
     let c = ctx();
     let (start, end) = (line.start, line.end);
     let on = Memo::new(move |_| (start..end.max(start + 0.5)).contains(&now.get()) && now.get() > 0.);
-    let (who, text, all) = (RwSignal::new(line.who.clone()), RwSignal::new(line.text.clone()), RwSignal::new(true));
+    let (who, text, all) = (RwSignal::new(line.who.clone()), RwSignal::new(line.text.clone()), RwSignal::new(!line.who.is_empty()));
     let line = StoredValue::new(line);
     let save = move || {
         let a = args! { id: id.get_value(), index: index, who: who.get_untracked(), text: text.get_untracked(), everywhere: all.get_untracked() };
@@ -198,9 +198,7 @@ fn LineRow(index: usize, line: Line, now: RwSignal<f32>, editing: RwSignal<Optio
             }>
                 <form class="edit" on:submit=move |e| { e.prevent_default(); save() }>
                     <input type="text" dir="auto" aria-label=move || c.t(SPEAKER) placeholder=move || c.t(SPEAKER) prop:value=who on:input=move |e| who.set(event_target_value(&e))/>
-                    <Show when=move || line.with_value(|l| !l.who.is_empty())>
-                        <label class="inline"><input type="checkbox" prop:checked=all on:change=move |e| all.set(event_target_checked(&e))/>{move || c.t(EVERYWHERE)}</label>
-                    </Show>
+                    <label class="inline"><input type="checkbox" prop:checked=all on:change=move |e| all.set(event_target_checked(&e))/>{move || c.t(if line.with_value(|l| l.who.is_empty()) { NAME_ALL } else { EVERYWHERE })}</label>
                     <textarea dir="auto" rows="3" aria-label=move || c.t(S_TEXT) prop:value=text on:input=move |e| text.set(event_target_value(&e))></textarea>
                     <div class="buttons"><button class="primary" type="submit">{move || c.t(SAVE)}</button><button type="button" on:click=move |_| editing.set(None)>{move || c.t(CANCEL)}</button></div>
                 </form>

@@ -37,10 +37,27 @@
   const press = (key, e, wait = 4000) => e && !off(e) && ready(key, wait) ? place(e, { press: true }) : null;
   const type = (key, e, text) => e && text && e.value !== text && ready(key, 2500) ? place(e, { text }) : null;
 
+  // Without what the meeting adds, such as "(Guest)" or "Unverified".
+  const clean = n => {
+    let was;
+    n = (n || '').split('\n')[0].trim();
+    do { was = n; n = n.replace(/\s*(\((guest|unverified|external|you|me|host|co-host|organi[sz]er)[^)]*\)|,?\s+unverified)$/i, '').replace(/(\))\s+\d+$/, '$1').trim(); } while (n !== was);
+    return n;
+  };
+  const own = n => { const w = x => x.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim(); return w(n) === w(o.name); };
+  // The people on the page besides the guest: who speaks, and who is the only one there.
+  const voices = tiles => {
+    const others = tiles.map(t => ({ ...t, name: clean(t.name) })).filter(t => t.name && t.name.length <= 80 && !own(t.name));
+    const names = [...new Set(others.map(t => t.name))];
+    return { speaking: [...new Set(others.filter(t => t.on).map(t => t.name))], names };
+  };
+  const alone = (v, people) => ({ speaking: v.speaking, only: people === 2 && v.names.length === 1 ? v.names[0] : null });
+
   const at = (phase, more = {}) => ({ phase, title: document.title, act: null, ...more });
   const host = location.hostname;
   if (/(^|\.)(accounts\.google\.com|login\.microsoftonline\.com|login\.live\.com|login\.microsoft\.com)$/.test(host)) return at('help', { note: 'sign-in' });
 
+  const GLOW = '.Oaajhc,.HX2H7,.wEsLMd,.OgVli,.kssMZb,.BlxGDf';
   const sites = {
     meet() {
       const leave = one('button[aria-label*="Leave call" i]');
@@ -55,9 +72,16 @@
           let block = head;
           while (block.parentElement && block.innerText.trim() === head.innerText.trim() && block.getAttribute('role') !== 'region') block = block.parentElement;
           const who = head.innerText.trim(), text = block.innerText.trim();
-          if (who && text.startsWith(who)) lines.push({ who, text: text.slice(who.length).trim() });
+          if (who && text.startsWith(who)) lines.push({ who: clean(who), text: text.slice(who.length).trim() });
         }
-        return at('inside', { act, people: number(one('button[aria-label^="People" i]')) || tiles || null, lines, title: document.title.replace(/^Meet\s*[-–]\s*|\s*[-–]\s*Meet$/g, '') });
+        const people = number(one('button[aria-label^="People" i]')) || tiles || null;
+        const heads = [...new Map(all('[data-participant-id]').map(e => [e.getAttribute('data-participant-id'), e])).values()]
+          .filter(e => !e.hasAttribute('data-self-name') && !e.querySelector('[data-self-name]'))
+          .map(e => ({ name: (e.querySelector('span.notranslate') || {}).textContent, on: e.matches(GLOW) || !!e.querySelector(GLOW) }));
+        // The captions carry sure names. The glow around a picture has names that Meet changes often.
+        const v = voices(heads);
+        if (lines.length || v.names.length > 1 && v.speaking.length === v.names.length) v.speaking = [];
+        return at('inside', { act, people, ...alone(v, people), lines, title: document.title.replace(/^Meet\s*[-–]\s*|\s*[-–]\s*Meet$/g, '') });
       }
       if (S.inside && says(/You left the meeting|The call ended|call has ended|Return to home screen|You've been removed|meeting has ended/i)) return at('over');
       if (says(/denied your request|denied the request|No one responded to your request/i)) return at('failed', { note: 'denied' });
@@ -87,8 +111,25 @@
         }
         const authors = wrapper ? [...wrapper.querySelectorAll('[data-tid="author"]')] : [];
         const texts = wrapper ? [...wrapper.querySelectorAll('[data-tid="closed-caption-text"]')] : [];
-        const lines = texts.map((t, i) => ({ who: authors[i] ? authors[i].innerText.trim() : '', text: t.innerText.trim() }));
-        return at('inside', { act, people: number(one('#roster-button,[data-tid="roster-button"]')), lines, title: document.title.replace(/\s*\|\s*Microsoft Teams.*$/, '') });
+        const lines = texts.map((t, i) => ({ who: authors[i] ? clean(authors[i].innerText) : '', text: t.innerText.trim() }));
+        // Each picture has an outline that Teams marks while its person speaks. Its frame carries the name.
+        const outlines = all('[data-tid="voice-level-stream-outline"]').map(e => {
+          const f = e.closest('[data-stream-type][data-tid]') || e.querySelector('[data-stream-type][data-tid]');
+          const item = e.closest('[role=menuitem][aria-label]');
+          const name = f ? f.getAttribute('data-tid') : item ? item.getAttribute('aria-label').split(',')[0] : '';
+          let marked = false;
+          for (let p = e; p; p = p.parentElement) marked ||= p.classList.contains('vdi-frame-occlusion');
+          const style = e.getAttribute('style') || '', moved = S.styles && S.styles.has(e) && S.styles.get(e) !== style;
+          return { e, name, style, marked, moved };
+        });
+        S.styles = new Map(outlines.map(t => [t.e, t.style]));
+        S.marks ||= outlines.some(t => t.marked);
+        // Without that mark the outline itself moves with the voice. All of them moving is only a new layout.
+        const moving = outlines.filter(t => t.moved).length === 1;
+        const people = number(one('#roster-button,[data-tid="roster-button"]'));
+        const v = voices(outlines.map(t => ({ name: t.name, on: S.marks ? t.marked : moving && t.moved })));
+        if (v.names.length > 2 && v.speaking.length === v.names.length) v.speaking = [];
+        return at('inside', { act, people, ...alone(v, people), lines, title: document.title.replace(/\s*\|\s*Microsoft Teams.*$/, '') });
       }
       if (S.inside && says(/You've been removed|You have been removed|Meeting ended|Call ended|You left the meeting|Rejoin|Hope you had a great|meeting has ended/i)) return at('over');
       if (says(/denied access to the meeting|you were denied|request to join was declined/i)) return at('failed', { note: 'denied' });
@@ -118,9 +159,11 @@
         const act = press('sound', one('button.join-audio-by-voip__join-btn') || button(/^Join Audio by Computer$/i), 6000)
           || press('ok', all('.zm-modal button,.ReactModal__Content button,[role=dialog] button').find(e => seen(e) && /^(Got it|OK)$/i.test(e.innerText.trim())), 4000)
           || (o.captions && !one('button[aria-label="Hide Captions"]') && press('captions', one('button[aria-label="Show Captions"]'), 30000));
-        const speaker = all('.speaker-active-container__video-frame .video-avatar__avatar-footer,.speaker-bar-container__video-frame--active .video-avatar__avatar-footer')[0];
+        const foot = '.video-avatar__avatar-footer', people = number(one('button[aria-label*="participants list" i]'));
+        const active = '.speaker-active-container__video-frame,.speaker-bar-container__video-frame--active,[class*="single-"][class*="-container__video-frame"]';
+        const v = voices(all(foot).map(e => ({ name: e.innerText, on: !!e.closest(active) })));
         const lines = all('#live-transcription-subtitle,.live-transcription-subtitle__item').slice(0, 3).map(e => ({ who: '', text: e.innerText.trim() })).filter(l => l.text);
-        return at('inside', { act, people: number(one('button[aria-label*="participants list" i]')), speaker: speaker ? speaker.innerText.trim() : '', lines, title: document.title.replace(/\s*[-–]\s*Zoom.*$/, '') });
+        return at('inside', { act, people, ...alone(v, people), lines, title: document.title.replace(/\s*[-–]\s*Zoom.*$/, '') });
       }
       if (/^Error - Zoom/.test(document.title) || says(/This meeting link is invalid|Invalid meeting ID/i)) return at('failed', { note: 'not-found' });
       if (says(/passcode (is )?(wrong|incorrect)|Passcode wrong/i)) return at('help', { note: 'passcode' });

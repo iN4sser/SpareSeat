@@ -1,6 +1,6 @@
 //! The recordings that were made, and what can be done with them later.
 use crate::{Result, Task, export, hear, models, settings, sound, token};
-use spareseat_shared::{Line, Meeting, Platform, Settings, Source};
+use spareseat_shared::{Line, Meeting, Platform, Settings, Source, Turn};
 use std::{
     path::{Path, PathBuf},
     sync::{Arc, Mutex},
@@ -51,6 +51,8 @@ pub fn new(s: &Settings, title: &str, platform: Platform) -> Meeting {
         sound: None,
         spoken: String::new(),
         lines: vec![],
+        turns: vec![],
+        me: String::new(),
         trouble: None,
     }
 }
@@ -72,6 +74,14 @@ pub fn edit(id: &str, index: usize, who: &str, words: &str, everywhere: bool, s:
     for (i, l) in m.lines.iter_mut().enumerate() {
         if i == index || (everywhere && l.who == old) {
             l.who = who.clone();
+        }
+    }
+    if everywhere && !old.is_empty() {
+        for t in m.turns.iter_mut().filter(|t| t.who == old) {
+            t.who = who.clone();
+        }
+        if m.me == old {
+            m.me = who.clone();
         }
     }
     m.lines[index].text = words.trim().to_owned();
@@ -115,15 +125,22 @@ pub fn write_down(id: &str, s: &Settings, task: &Task) -> Result<Meeting> {
     let wav = m.sound.clone().map(PathBuf::from).filter(|p| p.exists()).ok_or("no-sound")?;
     let model = models::ready(&s.model).ok_or("no-model")?;
     let lines = Arc::new(Mutex::new(Vec::<Line>::new()));
-    // The names found during the meeting stay with their time.
-    let mut voices = hear::Voices::default();
-    voices.names = m.lines.iter().filter(|l| !l.who.is_empty()).map(|l| (l.start + 1.2, l.who.clone())).collect();
-    let (out, voices) = (lines.clone(), Arc::new(voices));
+    let mut voices = hear::Voices { me: m.me.clone(), ..Default::default() };
+    if s.names {
+        voices.turns = m.turns.clone();
+        if voices.turns.is_empty() {
+            voices.turns = m.lines.iter().filter(|l| !l.who.is_empty()).map(|l| Turn { from: l.start, to: l.end, who: l.who.clone() }).collect();
+        }
+    }
+    let voices = Arc::new(Mutex::new(voices));
+    let (out, names) = (lines.clone(), voices.clone());
     let mut writer = hear::Writer::start(&model, hear::Way::new(s), move |a, b, text| {
-        out.lock().unwrap().push(Line { start: a, end: b, who: voices.who(a, b), text });
+        out.lock().unwrap().push(Line { start: a, end: b, who: names.lock().unwrap().who(a, b), text });
     });
     let (mut cutter, mut pieces) = (hear::Cutter::default(), vec![]);
     let read = sound::read_wav(&wav, |block, channels, _| {
+        // The second channel is this computer's own microphone.
+        voices.lock().unwrap().hear(block, channels as usize);
         cutter.push(&hear::mix(block, channels as usize), &mut pieces);
         task.check()
     });
