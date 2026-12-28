@@ -2,10 +2,11 @@ name: Test
 on: workflow_dispatch
 jobs:
   look:
-    strategy: { fail-fast: false, matrix: { n: [1, 2, 3] } }
+    strategy: { fail-fast: false, matrix: { n: [1, 2, 3, 4, 5] } }
     runs-on: windows-latest
     timeout-minutes: 30
     env:
+      SPARESEAT_TEST_MODEL: tiny
       SPARESEAT_HOME: ${{ github.workspace }}/target/test-home
       CMAKE_C_FLAGS_RELEASE: -MD -O2 -Ob2 -DNDEBUG
       CMAKE_CXX_FLAGS_RELEASE: -MD -O2 -Ob2 -DNDEBUG
@@ -17,4 +18,4 @@ jobs:
         with: { shared-key: look }
       - run: cargo test --release -p spareseat-engine --test meetings --no-run
       - run: |
-          for i in 1 2 3 4 5; do for o in meet teams; do echo "### $i $o"; ONLY=$o cargo test --release -p spareseat-engine --test meetings joins -- --ignored --nocapture --test-threads 1 2>&1 | grep -E "DIAG|panicked|result|smaller|capture" -A1; done; done; true
+          for i in 1 2 3 4 5; do for o in all; do echo "### $i $o"; cargo test --release -p spareseat-engine --test meetings joins -- --ignored --nocapture --test-threads 1 2>&1 | grep -E "DIAG|panicked|result|smaller|capture" -A1; done; done; true
