@@ -63,9 +63,9 @@ jobs:
           - { os: macos-15-intel, args: "--bundles app,dmg --target universal-apple-darwin" }
     runs-on: ${{ matrix.os }}
     env:
-      # Without these the speech engine is built without any speed on Windows, because the cmake crate drops them.
-      CMAKE_C_FLAGS_RELEASE: ${{ matrix.os == 'windows-latest' && '/MD /O2 /Ob2 /DNDEBUG' || '-O3 -DNDEBUG' }}
-      CMAKE_CXX_FLAGS_RELEASE: ${{ matrix.os == 'windows-latest' && '/MD /O2 /Ob2 /DNDEBUG' || '-O3 -DNDEBUG' }}
+      # Without these the speech engine is built without any speed on Windows, because the cmake crate drops them. (Git Bash takes /MD for a path.)
+      CMAKE_C_FLAGS_RELEASE: ${{ matrix.os == 'windows-latest' && '-MD -O2 -Ob2 -DNDEBUG' || '-O3 -DNDEBUG' }}
+      CMAKE_CXX_FLAGS_RELEASE: ${{ matrix.os == 'windows-latest' && '-MD -O2 -Ob2 -DNDEBUG' || '-O3 -DNDEBUG' }}
     steps:
       - uses: actions/checkout@v7
       - if: runner.os == 'Linux'
