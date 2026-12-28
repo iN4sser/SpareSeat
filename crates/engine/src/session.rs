@@ -185,7 +185,7 @@ impl Run {
         let mut tick = tokio::time::interval(Duration::from_millis(600));
         tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
         let (opened, mut lobby, mut alone, mut stopping) = (Instant::now(), None::<Instant>, None::<f32>, None::<Instant>);
-        let (mut tries, mut blind, mut shown) = (0, 0, false);
+        let (mut tries, mut blind, mut shown, mut captured) = (0, 0, false, false);
         let look = include_str!("page/guest.js").trim();
         loop {
             let mut leave = false;
@@ -240,12 +240,14 @@ impl Run {
                                 blind = 0;
                                 self.act(window, &v["act"]).await;
                                 match v["phase"].as_str().unwrap_or("") {
+                                    // Recording already, and its first message is on the way. A second start would double the sound.
+                                    "inside" if self.meeting.is_none() && captured => {}
                                     "inside" if self.meeting.is_none() => {
                                         if self.order.title.is_empty() {
                                             self.live.title = v["title"].as_str().unwrap_or("").to_owned();
                                         }
                                         match self.capture(window, g).await {
-                                            Ok(()) => {}
+                                            Ok(()) => captured = true,
                                             Err(e) if tries >= 4 => { eprintln!("capture: {e}"); return Err("capture".into()) }
                                             Err(e) => {
                                                 eprintln!("capture: {e}");

@@ -60,7 +60,7 @@ jobs:
           - { os: ubuntu-24.04, args: "--bundles appimage,deb" }
           - { os: windows-latest, args: "--bundles nsis" }
           # GitHub often has no free Mac with Apple silicon. This one builds for both kinds.
-          - { os: macos-26-intel, args: "--bundles app,dmg --target universal-apple-darwin" }
+          - { os: macos-15-intel, args: "--bundles app,dmg --target universal-apple-darwin" }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7

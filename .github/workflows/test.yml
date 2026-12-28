@@ -17,7 +17,8 @@ jobs:
       fail-fast: false
       matrix:
         # GitHub often has no free Mac with Apple silicon, and then the job never starts.
-        os: [ubuntu-24.04, windows-latest, macos-26-intel]
+        # GitHub's macOS 26 takes minutes to draw an icon, and Chrome stands still until then.
+        os: [ubuntu-24.04, windows-latest, macos-15-intel]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     env:
