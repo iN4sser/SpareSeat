@@ -234,6 +234,8 @@ fn Now() -> impl IntoView {
         Phase::Paused => P_PAUSED,
         Phase::Writing => P_WRITING,
     };
+    let seen = Memo::new(move |_| c.view.with(|v| v.is_some()));
+    let seen = move || seen.get();
     // New lines come at the bottom, so the page follows them.
     let end = NodeRef::<leptos::html::Div>::new();
     Effect::new(move |_| {
@@ -245,7 +247,7 @@ fn Now() -> impl IntoView {
     view! {
         <section class="hero now" class:recording=move || phase.get() == Phase::Recording class:asking=move || matches!(phase.get(), Phase::Asking | Phase::Lobby | Phase::Opening)
             style:--level=move || format!("{:.2}", (c.live.get().level * 6.).min(1.))>
-            <Row/>
+            <Show when=move || !seen()><Row/></Show>
             <h1>{move || c.t(words())}</h1>
             <Show when=move || started() || phase.get() == Phase::Writing><div class="time">{move || clock(c.live.get().seconds)}</div></Show>
             <p dir="auto">{move || c.live.get().title}</p>
@@ -262,13 +264,16 @@ fn Now() -> impl IntoView {
                     </button>
                 </Show>
                 <Show when=move || phase.get() != Phase::Writing && phase.get() != Phase::Opening>
-                    <button on:click=move |_| order("show")><Icon name="window"/>{move || c.t(SHOW_WINDOW)}</button>
+                    <button on:click=move |_| order("show")><Icon name="window"/>{move || c.t(if !c.settings.with(|s| s.inside) || c.live.get().platform == Some(Platform::Screen) { SHOW_WINDOW } else if c.live.get().window { WINDOW_BACK } else { WINDOW_OUT })}</button>
                 </Show>
                 <button class="stop" on:click=move |_| order("stop")><Icon name="stop"/>
                     {move || c.t(if started() { STOP_LEAVE } else if phase.get() == Phase::Writing { STOP_WRITING } else { CANCEL })}
                 </button>
             </div>
         </section>
+        <Show when=seen>
+            <View/>
+        </Show>
         <Show when=move || started() || phase.get() == Phase::Writing>
             <div class="words-live" node_ref=end>
                 <Show when=move || c.lines.with(|l| l.is_empty())>
@@ -279,5 +284,55 @@ fn Now() -> impl IntoView {
                 </For>
             </div>
         </Show>
+    }
+}
+
+/// The meeting itself. The mouse and the keyboard go through to it.
+#[component]
+fn View() -> impl IntoView {
+    let c = ctx();
+    let image = NodeRef::<leptos::html::Img>::new();
+    let send = move |hand: Hand| spawn(async move { drop(call::<()>("hand", args! { hand: hand }).await) });
+    let with = |alt: bool, ctrl: bool, meta: bool, shift: bool| alt as u32 | (ctrl as u32) << 1 | (meta as u32) << 2 | (shift as u32) << 3;
+    let mouse = move |kind: &str, e: &web_sys::MouseEvent, by: f64| {
+        let Some(i) = image.get_untracked() else { return };
+        let r = i.get_bounding_client_rect();
+        let (x, y) = ((e.client_x() as f64 - r.x()) / r.width(), (e.client_y() as f64 - r.y()) / r.height());
+        let clicks = e.detail().max(1) as u32;
+        send(Hand { kind: kind.into(), x, y, by, clicks, with: with(e.alt_key(), e.ctrl_key(), e.meta_key(), e.shift_key()), ..Default::default() });
+    };
+    let key = move |kind: &str, e: web_sys::KeyboardEvent| {
+        // Escape gives the keyboard back to SpareSeat.
+        if e.key() == "Escape" {
+            if let Some(i) = image.get_untracked() {
+                let _ = i.blur();
+            }
+        } else {
+            e.prevent_default();
+        }
+        send(Hand { kind: kind.into(), key: e.key(), code: e.code(), number: e.key_code(), with: with(e.alt_key(), e.ctrl_key(), e.meta_key(), e.shift_key()), ..Default::default() });
+    };
+    let last = StoredValue::new(0f64);
+    let help = move || c.live.get().phase == Phase::Help;
+    view! {
+        <div class="view" class:help=help>
+            <img node_ref=image tabindex="0" draggable="false" alt=move || c.t(VIEW) src=move || c.view.get()
+                on:mousedown=move |e| if e.button() == 0 { mouse("down", &e, 0.) }
+                on:mouseup=move |e| if e.button() == 0 { mouse("up", &e, 0.) }
+                on:mousemove=move |e| {
+                    // Often enough for a menu to open, and no more.
+                    if e.time_stamp() - last.get_value() > 80. {
+                        last.set_value(e.time_stamp());
+                        mouse("move", &e, 0.);
+                    }
+                }
+                on:wheel=move |e| {
+                    e.prevent_default();
+                    mouse("wheel", &e, e.delta_y());
+                }
+                on:keydown=move |e| key("keydown", e)
+                on:keyup=move |e| key("keyup", e)/>
+            <Show when=help><p>{move || c.t(VIEW_HELP)}</p></Show>
+        </div>
     }
 }

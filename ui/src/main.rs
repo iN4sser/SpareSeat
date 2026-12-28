@@ -26,6 +26,7 @@ fn Root() -> impl IntoView {
         page: RwSignal::new(Page::Home),
         live: RwSignal::default(),
         lines: RwSignal::default(),
+        view: RwSignal::default(),
         models: RwSignal::default(),
         browsers: RwSignal::default(),
         plans: RwSignal::default(),
@@ -38,14 +39,23 @@ fn Root() -> impl IntoView {
     };
     provide_context(c);
     let loaded = RwSignal::new(false);
+    let open = |p: Phase| !matches!(p, Phase::Idle | Phase::Writing);
     listen("live", move |l: Live| {
         if c.live.get_untracked().phase == Phase::Idle && l.phase != Phase::Idle {
             c.lines.set(vec![]);
             c.go(Page::Home);
         }
+        if (l.window || !open(l.phase)) && c.view.with_untracked(|v| v.is_some()) {
+            c.view.set(None);
+        }
         c.live.set(l);
     });
     listen("line", move |l: Line| c.lines.update(|v| v.push(l)));
+    listen("view", move |v: String| {
+        if c.live.with_untracked(|l| open(l.phase) && !l.window) {
+            c.view.set(Some(v));
+        }
+    });
     listen("plans", move |p: Vec<Plan>| c.plans.set(p));
     listen("dropped", move |()| {
         c.go(Page::Home);

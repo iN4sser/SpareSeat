@@ -53,8 +53,8 @@ pub struct Settings {
     pub quiet_minutes: u32,
     pub max_hours: u32,
     pub hear: bool,
-    /// Minimize the browser window once the guest is inside.
-    pub tuck: bool,
+    /// Show the meeting inside SpareSeat instead of in a browser window.
+    pub inside: bool,
     // Recording
     pub keep: Keep,
     pub height: u32,
@@ -95,7 +95,7 @@ impl Default for Settings {
             quiet_minutes: 15,
             max_hours: 4,
             hear: false,
-            tuck: true,
+            inside: true,
             keep: Keep::Video,
             height: 1080,
             fps: 15,
@@ -164,6 +164,25 @@ pub struct Live {
     pub behind: u32,
     /// Why help is needed, as a code for `text::error`.
     pub note: String,
+    /// The meeting's own browser window can be seen.
+    pub window: bool,
+}
+/// What the person does on the picture of the meeting. Places go from 0 to 1.
+#[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Hand {
+    /// move, down, up, wheel, keydown or keyup.
+    pub kind: String,
+    pub x: f64,
+    pub y: f64,
+    /// How far the wheel turned.
+    pub by: f64,
+    pub clicks: u32,
+    pub key: String,
+    pub code: String,
+    pub number: u32,
+    /// Alt 1, Control 2, Command 4, Shift 8.
+    pub with: u32,
 }
 
 #[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]

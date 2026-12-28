@@ -1,0 +1,7 @@
+<!doctype html><title>Teams</title><style>body{margin:0;height:100vh;display:grid;place-content:center;font:30px sans-serif}</style>
+<div id="app"><p>Verify you're a real person</p><input id="i" style="font-size:40px;width:600px"></div><script src="/common.js"></script>
+<script>
+i.onkeydown = e => { if (e.key === 'Enter') { note('typed ' + i.value); app.innerHTML = '<h1>Thank you</h1>'; } };
+i.onfocus = () => note('focus');
+document.addEventListener('wheel', e => note('wheel ' + Math.sign(e.deltaY)), { once: true });
+</script>

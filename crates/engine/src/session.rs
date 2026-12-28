@@ -7,7 +7,7 @@ use crate::{
     settings, sound, token,
 };
 use serde_json::{Value, json};
-use spareseat_shared::{Keep, Lang, Line, Live, Meeting, Phase, Platform, Settings, Source, text};
+use spareseat_shared::{Hand, Keep, Lang, Line, Live, Meeting, Phase, Platform, Settings, Source, text};
 use std::{
     io::Write,
     path::Path,
@@ -19,6 +19,8 @@ use tokio::sync::mpsc;
 pub enum Event {
     Live(Live),
     Line(Line),
+    /// What the meeting looks like right now, as JPEG.
+    View(Vec<u8>),
     Done(Box<Meeting>),
     /// It ended before there was anything to keep.
     Failed(String),
@@ -31,11 +33,13 @@ pub struct Order {
     pub title: String,
     pub lang: Lang,
 }
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Cmd {
     Stop,
     Pause(bool),
+    /// Takes the meeting out of SpareSeat into its browser window, and back.
     Show,
+    Hand(Hand),
 }
 #[derive(Clone)]
 pub struct Handle(mpsc::UnboundedSender<Cmd>);
@@ -144,7 +148,7 @@ impl Run {
     async fn go(&mut self, program: &Path, invite: Option<link::Invite>) -> Result<()> {
         let t = |x: spareseat_shared::Tx| x.get(self.order.lang);
         let setup = json!({
-            "guest": invite.is_some(), "keep": self.s.keep, "format": self.s.format, "height": self.s.height, "fps": self.s.fps,
+            "guest": invite.is_some(), "view": invite.is_some() && self.s.inside, "keep": self.s.keep, "format": self.s.format, "height": self.s.height, "fps": self.s.fps,
             "hear": self.s.hear, "microphone": invite.is_none() && self.s.microphone, "lang": self.order.lang.code(),
             "texts": { "ready": t(text::TAB_READY), "how": t(text::TAB_HOW), "choose": t(text::TAB_CHOOSE), "running": t(text::TAB_RUNNING),
                 "keep": t(text::TAB_KEEP), "stop": t(text::STOP), "refused": t(text::TAB_REFUSED) },
@@ -152,7 +156,7 @@ impl Run {
         let mut relay = Relay::start(&setup).await?;
         match invite {
             None => {
-                let window = Window::open(program, Look { account: false, camera: None, tab: None, size: (560, 460), page: &relay.url, app: true }).await?;
+                let window = Window::open(program, Look { account: false, camera: None, tab: None, size: (560, 460), page: &relay.url, app: true, hidden: false }).await?;
                 self.phase(Phase::Help, "choose-screen");
                 let r = self.record(&window, &mut relay, None).await;
                 window.close().await;
@@ -167,15 +171,30 @@ impl Run {
                 }
                 // Room for the browser's own bars above the page.
                 let size = (self.s.height * 16 / 9, self.s.height + 90);
-                let look = Look { account: self.s.signed_in, camera: self.s.picture.then_some(film.as_path()), tab: Some(&mark), size, page: "about:blank", app: false };
+                let look = Look { account: self.s.signed_in, camera: self.s.picture.then_some(film.as_path()), tab: Some(&mark), size, page: "about:blank", app: false, hidden: self.s.inside };
                 let window = Window::open(program, look).await?;
                 window.cdp.call(None, "Browser.grantPermissions", json!({ "permissions": ["audioCapture", "videoCapture"] })).await?;
                 let tab = window.tab(&relay.url).await?;
-                window.cdp.call(Some(&window.page), "Page.navigate", json!({ "url": i.url })).await?;
                 window.fit(size.0, self.s.height).await;
-                window.show().await;
+                let g = Guest { invite: i, mark, tab };
+                self.live.window = true;
+                if self.s.inside {
+                    match self.capture(&window, &g, "look").await {
+                        Ok(()) => {
+                            window.hide().await;
+                            self.live.window = false;
+                            eprintln!("out of sight: {}", window.hidden());
+                        }
+                        // Without a picture the person needs the window itself.
+                        Err(e) => eprintln!("look: {e}"),
+                    }
+                }
+                if self.live.window {
+                    window.show().await;
+                }
+                window.cdp.call(Some(&window.page), "Page.navigate", json!({ "url": g.invite.url })).await?;
                 self.phase(Phase::Asking, "");
-                let r = self.record(&window, &mut relay, Some(Guest { invite: i, mark, tab })).await;
+                let r = self.record(&window, &mut relay, Some(g)).await;
                 if !self.over {
                     // The second press answers "Leave meeting?".
                     for _ in 0..2 {
@@ -198,11 +217,29 @@ impl Run {
         let (opened, mut lobby, mut alone, mut stopping) = (Instant::now(), None::<Instant>, None::<f32>, None::<Instant>);
         let (mut tries, mut blind, mut shown, mut captured) = (0, 0, false, false);
         let look = include_str!("page/guest.js").trim();
+        // The person is pressing something, so the guest keeps its hands off.
+        let mut touched = None::<Instant>;
         loop {
             let mut leave = false;
             tokio::select! {
                 c = self.cmds.recv() => match c.unwrap_or(Cmd::Stop) {
-                    Cmd::Show => window.show().await,
+                    Cmd::Show if self.live.window && self.s.inside && guest.is_some() => {
+                        window.hide().await;
+                        self.live.window = false;
+                        self.tell();
+                    }
+                    Cmd::Show => {
+                        window.show().await;
+                        self.live.window = true;
+                        self.tell();
+                    }
+                    Cmd::Hand(h) => {
+                        if h.kind != "move" {
+                            touched = Some(Instant::now());
+                            relay.say("quick");
+                        }
+                        self.hand(window, h).await;
+                    }
                     Cmd::Pause(on) if self.meeting.is_some() && stopping.is_none() => {
                         relay.say(if on { "pause" } else { "resume" });
                         self.phase(if on { Phase::Paused } else { Phase::Recording }, "");
@@ -224,6 +261,7 @@ impl Run {
                         }
                     }
                     Some(Heard::Sound(s)) => self.sound(&s),
+                    Some(Heard::View(b)) => (self.on)(Event::View(b.to_vec())),
                     Some(Heard::Said(v)) => match v["t"].as_str() {
                         Some("started") => self.begin(&v)?,
                         Some("finished") => return Ok(()),
@@ -237,6 +275,10 @@ impl Run {
                     if window.cdp.closed() {
                         return if self.meeting.is_some() { Ok(()) } else { Err("closed".into()) };
                     }
+                    // Small windows of the browser's own may have come up since.
+                    if guest.is_some() && !self.live.window && cfg!(windows) {
+                        window.hide().await;
+                    }
                     if stopping.is_some_and(|s| s.elapsed() > Duration::from_secs(20)) {
                         return Ok(());
                     }
@@ -249,7 +291,9 @@ impl Run {
                         match window.cdp.eval(&window.page, &format!("{look}({o})"), false).await {
                             Ok(v) => {
                                 blind = 0;
-                                self.act(window, &v["act"]).await;
+                                if touched.is_none_or(|t| t.elapsed() > Duration::from_secs(4)) {
+                                    self.act(window, &v["act"]).await;
+                                }
                                 match v["phase"].as_str().unwrap_or("") {
                                     // Recording already, and its first message is on the way. A second start would double the sound.
                                     "inside" if self.meeting.is_none() && captured => {}
@@ -257,13 +301,8 @@ impl Run {
                                         if self.order.title.is_empty() {
                                             self.live.title = v["title"].as_str().unwrap_or("").to_owned();
                                         }
-                                        match self.capture(window, g).await {
-                                            Ok(()) => {
-                                                captured = true;
-                                                if self.s.tuck {
-                                                    window.hide().await;
-                                                }
-                                            }
+                                        match self.capture(window, g, "begin").await {
+                                            Ok(()) => captured = true,
                                             Err(e) if tries >= 4 => { eprintln!("capture: {e}"); return Err("capture".into()) }
                                             Err(e) => {
                                                 eprintln!("capture: {e}");
@@ -296,7 +335,7 @@ impl Run {
                                     }
                                     "help" if self.meeting.is_none() => {
                                         self.phase(Phase::Help, v["note"].as_str().unwrap_or(""));
-                                        if !std::mem::replace(&mut shown, true) {
+                                        if !std::mem::replace(&mut shown, true) && self.live.window {
                                             window.show().await;
                                         }
                                     }
@@ -346,15 +385,65 @@ impl Run {
             let _ = window.cdp.call(Some(&window.page), "Input.insertText", json!({ "text": t })).await;
         }
     }
+    /// Passes on what the person does on the picture of the meeting.
+    async fn hand(&self, window: &Window, h: Hand) {
+        let call = |what, p| window.cdp.call(Some(&window.page), what, p);
+        let kind = match h.kind.as_str() {
+            "move" => "mouseMoved",
+            "down" => "mousePressed",
+            "up" => "mouseReleased",
+            "wheel" => "mouseWheel",
+            "keydown" | "keyup" => {
+                let command = h.with & 6 != 0;
+                let text = match h.key.as_str() {
+                    "Enter" => "\r",
+                    k if k.chars().count() == 1 && !command => k,
+                    _ => "",
+                };
+                let kind = if h.kind == "keyup" { "keyUp" } else if text.is_empty() { "rawKeyDown" } else { "keyDown" };
+                let mut p = json!({ "type": kind, "key": h.key, "code": h.code, "windowsVirtualKeyCode": h.number, "modifiers": h.with });
+                if kind == "keyDown" {
+                    p["text"] = text.into();
+                }
+                let known = [("a", "selectAll"), ("c", "copy"), ("v", "paste"), ("x", "cut"), ("z", "undo")];
+                if kind == "rawKeyDown" && command && let Some(c) = known.iter().find(|c| c.0 == h.key.to_lowercase()) {
+                    p["commands"] = json!([c.1]);
+                }
+                let _ = call("Input.dispatchKeyEvent", p).await;
+                return;
+            }
+            _ => return,
+        };
+        let Ok(size) = window.cdp.eval(&window.page, "[innerWidth, innerHeight]", false).await else { return };
+        let (Some(wide), Some(high)) = (size[0].as_f64(), size[1].as_f64()) else { return };
+        let press = matches!(kind, "mousePressed" | "mouseReleased");
+        let mut p = json!({ "type": kind, "x": h.x.clamp(0., 1.) * wide, "y": h.y.clamp(0., 1.) * high, "button": if press { "left" } else { "none" }, "modifiers": h.with });
+        if press {
+            p["buttons"] = json!((kind == "mousePressed") as u8);
+            p["clickCount"] = json!(h.clicks.clamp(1, 3));
+        } else if kind == "mouseWheel" {
+            p["deltaX"] = json!(0);
+            p["deltaY"] = json!(h.by);
+        }
+        let _ = call("Input.dispatchMouseEvent", p).await;
+    }
     /// The browser may only record the tab with our mark in its title, so the meeting wears it for a moment.
-    async fn capture(&mut self, window: &Window, g: &Guest) -> Result<()> {
+    async fn capture(&mut self, window: &Window, g: &Guest, what: &str) -> Result<()> {
+        // The recorder's tab may still be loading.
+        for _ in 0..50 {
+            if window.cdp.eval(&g.tab, "typeof look", false).await.is_ok_and(|t| t == "function") {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
         let old = window.cdp.eval(&window.page, &format!("(()=>{{const t=document.title;document.title={:?};return t}})()", g.mark), false).await?;
         tokio::time::sleep(Duration::from_millis(250)).await;
         // Chrome on a Mac only lets the tab in front ask for a recording.
         if cfg!(target_os = "macos") {
             window.cdp.call(Some(&g.tab), "Page.bringToFront", json!({})).await?;
         }
-        let begin = window.cdp.eval(&g.tab, "begin().then(()=>'ok',e=>stage+': '+e)", true);
+        let begin = format!("{what}().then(()=>'ok',e=>stage+': '+e)");
+        let begin = window.cdp.eval(&g.tab, &begin, true);
         let r = tokio::time::timeout(Duration::from_secs(20), begin).await;
         if cfg!(target_os = "macos") {
             let _ = window.cdp.call(Some(&window.page), "Page.bringToFront", json!({})).await;

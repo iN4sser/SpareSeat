@@ -15,7 +15,7 @@ It is written in Rust, runs on Windows, macOS and Linux, and speaks English, Ara
 
 ## Get it
 
-You also need Chrome, Edge, Brave or Chromium. The guest opens the meeting there, in a window of its own. It minimizes itself once recording starts.
+You also need Chrome, Edge, Brave or Chromium. The guest opens the meeting there, but you see it inside SpareSeat, without a browser window.
 
 | System | File to download | First time you open it |
 | --- | --- | --- |
@@ -78,7 +78,7 @@ SpareSeat marks the one that suits your computer. If the computer is slower than
 
 - **The host decides.** SpareSeat knocks like any guest. If nobody lets it in, it cannot record.
 - **Some meetings refuse guests or helper apps.** This is common with Zoom, and with Google Meet when the organizer only allows signed-in people. SpareSeat tells you, and does not try to get around it. Join with an account from the settings, or join yourself and use **Record my screen**.
-- **The pages of Teams, Meet and Zoom change.** If a button moves, SpareSeat asks for your help in the window, and recording starts by itself once you are in. Please [report it](https://github.com/iN4sser/SpareSeat/issues).
+- **The pages of Teams, Meet and Zoom change.** If a button moves, SpareSeat asks for your help in the picture of the meeting, and recording starts by itself once you are in. Please [report it](https://github.com/iN4sser/SpareSeat/issues).
 - **The computer has to stay awake** and SpareSeat open, also for a reserved seat.
 - **Speech models make mistakes**, above all with several people talking at once. Check the text before you rely on it.
 

@@ -1,5 +1,5 @@
 //! Finds the person's Chrome, Edge, Brave or Chromium and opens SpareSeat's own window in it.
-use crate::{Result, cdp::Cdp, settings};
+use crate::{Result, away, cdp::Cdp, settings};
 use serde_json::json;
 pub use spareseat_shared::Browser;
 use std::{
@@ -104,12 +104,16 @@ pub struct Look<'a> {
     pub page: &'a str,
     /// A small window without tabs.
     pub app: bool,
+    /// The person does not want to see this window.
+    pub hidden: bool,
 }
 pub struct Window {
     pub cdp: Cdp,
     pub target: String,
     pub page: String,
     child: Child,
+    /// The browser's own process. It may not be the one that was started.
+    pid: u32,
 }
 impl Window {
     pub async fn open(browser: &Path, look: Look<'_>) -> Result<Window> {
@@ -144,6 +148,13 @@ impl Window {
             .arg(format!("--window-size={},{}", look.size.0, look.size.1))
             .env("LANGUAGE", "en_US")
             .kill_on_drop(true);
+        if look.hidden && !cfg!(target_os = "macos") {
+            c.arg("--window-position=-30000,-30000");
+        }
+        if look.hidden && cfg!(target_os = "linux") && std::env::var_os("DISPLAY").is_some() {
+            // Only the older window system lets SpareSeat take the window away.
+            c.arg("--ozone-platform=x11");
+        }
         if cfg!(target_os = "macos") {
             c.args(["-AppleLanguages", "(en-US)"]);
         }
@@ -162,8 +173,12 @@ impl Window {
         let mut child = c.spawn().map_err(|_| "browser")?;
 
         let (mut found, mut gone) = (None, None::<Instant>);
-        for _ in 0..300 {
-            tokio::time::sleep(Duration::from_millis(100)).await;
+        for _ in 0..1200 {
+            tokio::time::sleep(Duration::from_millis(25)).await;
+            // From its first moment on, so it does not flash up. A Mac asks for the tab in front first.
+            if look.hidden && !cfg!(target_os = "macos") {
+                away::put(child.id().unwrap_or(0));
+            }
             found = address(&port_file);
             if found.is_some() {
                 break;
@@ -177,12 +192,18 @@ impl Window {
             }
         }
         let cdp = Cdp::connect(&found.ok_or("browser")?).await?;
+        let all = cdp.call(None, "SystemInfo.getProcessInfo", json!({})).await.unwrap_or_default();
+        let main = all["processInfo"].as_array().and_then(|l| l.iter().find(|p| p["type"] == "browser")?["id"].as_u64());
+        let pid = main.map_or(child.id().unwrap_or(0), |p| p as u32);
+        if look.hidden && !cfg!(target_os = "macos") {
+            away::put(pid);
+        }
         for _ in 0..50 {
             let t = cdp.call(None, "Target.getTargets", json!({})).await?;
             let page = t["targetInfos"].as_array().and_then(|l| l.iter().find(|t| t["type"] == "page" && !t["url"].as_str().unwrap_or("").starts_with("devtools")));
             if let Some(target) = page.and_then(|t| t["targetId"].as_str()) {
                 let page = cdp.attach(target).await?;
-                return Ok(Window { target: target.to_owned(), page, cdp, child });
+                return Ok(Window { target: target.to_owned(), page, cdp, child, pid });
             }
             tokio::time::sleep(Duration::from_millis(100)).await;
         }
@@ -201,23 +222,27 @@ impl Window {
         let bounds = json!({ "width": ww + width as i64 - pw, "height": wh + height as i64 - ph });
         let _ = self.cdp.call(None, "Browser.setWindowBounds", json!({ "windowId": w["windowId"], "bounds": bounds })).await;
     }
-    /// Puts the window away. A recorded tab goes on drawing.
+    /// Puts the window out of sight. A recorded tab goes on drawing.
     pub async fn hide(&self) {
-        let w = self.cdp.call(None, "Browser.getWindowForTarget", json!({ "targetId": self.target })).await;
-        if let Ok(id) = w.map(|w| w["windowId"].clone()) {
-            let _ = self.cdp.call(None, "Browser.setWindowBounds", json!({ "windowId": id, "bounds": { "windowState": "minimized" } })).await;
-            // Some systems have no way to put a window away. Recording goes on either way.
-            tokio::time::sleep(Duration::from_millis(300)).await;
-            let now = self.cdp.call(None, "Browser.getWindowForTarget", json!({ "targetId": self.target })).await.unwrap_or_default();
-            eprintln!("window: {}", now["bounds"]["windowState"]);
+        away::put(self.pid);
+        if cfg!(target_os = "linux") && !away::is_put(self.pid) {
+            // A desktop that lets nobody touch windows can at least make it small.
+            self.state("minimized").await;
         }
     }
     pub async fn show(&self) {
+        away::bring(self.pid);
+        self.state("normal").await;
+        let _ = self.cdp.call(Some(&self.page), "Page.bringToFront", json!({})).await;
+    }
+    pub fn hidden(&self) -> bool {
+        away::is_put(self.pid)
+    }
+    async fn state(&self, state: &str) {
         let w = self.cdp.call(None, "Browser.getWindowForTarget", json!({ "targetId": self.target })).await;
         if let Ok(id) = w.map(|w| w["windowId"].clone()) {
-            let _ = self.cdp.call(None, "Browser.setWindowBounds", json!({ "windowId": id, "bounds": { "windowState": "normal" } })).await;
+            let _ = self.cdp.call(None, "Browser.setWindowBounds", json!({ "windowId": id, "bounds": { "windowState": state } })).await;
         }
-        let _ = self.cdp.call(Some(&self.page), "Page.bringToFront", json!({})).await;
     }
     pub async fn close(mut self) {
         shut(&self.cdp).await;

@@ -17,6 +17,8 @@ use std::sync::{Arc, Mutex};
 use tokio::{sync::mpsc, task::JoinHandle};
 
 pub enum Heard {
+    /// A small picture of the meeting, as JPEG.
+    View(Bytes),
     /// A piece of the finished file.
     File(Bytes),
     /// Sound for the transcript, 16 bit at 16 kHz.
@@ -92,6 +94,7 @@ async fn talk(ws: WebSocket, mut orders: mpsc::UnboundedReceiver<&'static str>, 
         let what = match m {
             Message::Binary(b) if b.first() == Some(&1) => Heard::File(b.slice(1..)),
             Message::Binary(b) if b.first() == Some(&2) => Heard::Sound(b[1..].chunks_exact(2).map(|c| i16::from_le_bytes([c[0], c[1]])).collect()),
+            Message::Binary(b) if b.first() == Some(&3) => Heard::View(b.slice(1..)),
             Message::Text(t) => match serde_json::from_str(&t) {
                 Ok(v) => Heard::Said(v),
                 Err(_) => continue,

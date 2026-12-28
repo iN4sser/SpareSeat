@@ -64,6 +64,8 @@ pub struct Ctx {
     pub page: RwSignal<Page>,
     pub live: RwSignal<wire::Live>,
     pub lines: RwSignal<Vec<wire::Line>>,
+    /// The newest picture of the meeting.
+    pub view: RwSignal<Option<String>>,
     pub models: RwSignal<Vec<wire::Model>>,
     pub browsers: RwSignal<Vec<wire::Browser>>,
     pub plans: RwSignal<Vec<wire::Plan>>,

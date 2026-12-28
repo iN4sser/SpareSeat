@@ -16,9 +16,9 @@ Du brauchst außerdem Chrome, Edge, Brave oder Chromium.
 ![Start](images/de-home.webp)
 
 1. Kopiere den Link oder die ganze Einladung und füge sie auf der Startseite ein. Wenn Zoom einen Code verlangt, steht er meist in der Einladung.
-2. Klicke auf **Beitreten und aufnehmen**. Ein Browserfenster öffnet sich und der Gast klopft an.
+2. Klicke auf **Beitreten und aufnehmen**. Der Gast klopft beim Meeting an.
 3. Lass ihn im Meeting ein. Sag den anderen, dass du aufnimmst.
-4. Sieh zu, wie die Wörter erscheinen. Das Browserfenster minimiert sich, sobald die Aufnahme beginnt. Schließe es nicht. **Meeting zeigen** holt es zurück.
+4. Sieh zu, wie die Wörter erscheinen. Das Meeting selbst siehst du direkt darüber, in SpareSeat. Du kannst darin klicken und schreiben. **In einem Fenster öffnen** gibt ihm ein eigenes Fenster.
 
 ![Aufnahme](images/de-live.webp)
 
@@ -54,7 +54,7 @@ Klicke auf **Datei öffnen** oder zieh sie ins Fenster. Eine Aufnahme wird mitge
 | Niemand hat SpareSeat eingelassen | Frag den Gastgeber oder erlaube unter **Einstellungen, Beitreten und gehen** eine längere Wartezeit |
 | Das Meeting lässt keine Gäste zu oder will ein Konto | **Einstellungen, Gast, Mit einem Konto beitreten**, dann anmelden. Am besten mit einem eigenen Konto dafür |
 | Zoom erlaubt keine Hilfs-Apps | Tritt selbst in Zoom bei und nutze **Meinen Bildschirm aufnehmen** |
-| Es braucht deine Hilfe | Klicke auf **Meeting zeigen** und beende den Schritt im Fenster. Die Aufnahme startet von selbst |
+| Es braucht deine Hilfe | Beende den Schritt direkt im Bild des Meetings. Die Aufnahme startet von selbst |
 
 ## Nach deinem Geschmack
 

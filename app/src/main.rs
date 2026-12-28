@@ -161,6 +161,12 @@ fn launch(app: &AppHandle, invite: Option<link::Invite>, title: String) -> Resul
                 state.get().lines.push(line.clone());
                 let _ = a.emit("line", line);
             }
+            session::Event::View(jpeg) => {
+                // Nobody looks at a window that is put away.
+                if a.get_webview_window("main").is_some_and(|w| w.is_visible().unwrap_or(true) && !w.is_minimized().unwrap_or(false)) {
+                    let _ = a.emit("view", format!("data:image/jpeg;base64,{}", base64::engine::general_purpose::STANDARD.encode(jpeg)));
+                }
+            }
             session::Event::Done(m) => {
                 note(&a, &m.title, text::N_DONE.get(l));
                 let _ = a.emit("done", m.id.clone());
@@ -201,6 +207,13 @@ fn order(state: State<App>, what: String) {
             "show" => session::Cmd::Show,
             _ => session::Cmd::Stop,
         });
+    }
+}
+/// What the person does on the picture of the meeting.
+#[tauri::command]
+fn hand(state: State<App>, hand: Hand) {
+    if let Some(s) = &state.get().session {
+        s.send(session::Cmd::Hand(hand));
     }
 }
 
@@ -465,7 +478,7 @@ fn main() {
         .manage(update::Pending::default())
         .invoke_handler(tauri::generate_handler![
             begin, save_settings, reset_settings, join, record_screen, which, order, add_plan, remove_plan, meetings, meeting, rename,
-            share, edit, delete, write_down, import, export_as, copy, play, open_folder, pick_folder, pick_browser, pick_picture, remove_picture,
+            hand, share, edit, delete, write_down, import, export_as, copy, play, open_folder, pick_folder, pick_browser, pick_picture, remove_picture,
             install_model, remove_model, cancel, sign_in, sign_out, open_site, update::check_update, update::install_update
         ])
         .setup(|app| {

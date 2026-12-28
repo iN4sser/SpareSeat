@@ -1,5 +1,6 @@
 //! Joins meetings in a browser window, records them and writes down what was said.
 //! Everything happens on this computer.
+mod away;
 pub mod browser;
 mod cdp;
 pub mod export;

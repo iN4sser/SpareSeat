@@ -16,9 +16,9 @@ También necesitas Chrome, Edge, Brave o Chromium.
 ![Inicio](images/es-home.webp)
 
 1. Copia el enlace de la reunión, o la invitación completa, y pégalo en la página de inicio. Si Zoom pide un código, suele estar en la invitación.
-2. Pulsa **Entrar y grabar**. Se abre una ventana del navegador y el invitado pide entrar.
+2. Pulsa **Entrar y grabar**. El invitado pide entrar en la reunión.
 3. En la reunión, déjalo entrar. Avisa a los demás de que grabas.
-4. Mira cómo aparecen las palabras. La ventana del navegador se minimiza al empezar a grabar. No la cierres; **Mostrar la reunión** la trae de vuelta.
+4. Mira cómo aparecen las palabras. La reunión se ve justo encima, dentro de SpareSeat. Puedes pulsar y escribir en ella. **Abrir en una ventana** le da su propia ventana.
 
 ![Grabando](images/es-live.webp)
 
@@ -54,7 +54,7 @@ Pulsa **Abrir un archivo** o suéltalo en la ventana. La grabación se convierte
 | Nadie dejó entrar a SpareSeat | Habla con el anfitrión o alarga la espera en **Ajustes, Entrar y salir** |
 | La reunión no acepta invitados o pide una cuenta | **Ajustes, Invitado, Entrar con una cuenta** e inicia sesión. Mejor con una cuenta aparte |
 | Zoom no permite aplicaciones de ayuda | Entra tú en Zoom y usa **Grabar mi pantalla** |
-| Necesita tu ayuda | Pulsa **Mostrar la reunión** y completa el paso en la ventana. La grabación empieza sola |
+| Necesita tu ayuda | Completa el paso directamente en la imagen de la reunión. La grabación empieza sola |
 
 ## Déjalo a tu gusto
 

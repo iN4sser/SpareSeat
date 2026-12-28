@@ -16,9 +16,9 @@ Il vous faut aussi Chrome, Edge, Brave ou Chromium.
 ![Accueil](images/fr-home.webp)
 
 1. Copiez le lien de la réunion, ou l'invitation entière, et collez-le sur la page d'accueil. Si Zoom demande un code, il se trouve souvent dans l'invitation.
-2. Cliquez sur **Rejoindre et enregistrer**. Une fenêtre du navigateur s'ouvre et l'invité demande à entrer.
+2. Cliquez sur **Rejoindre et enregistrer**. L'invité demande à entrer dans la réunion.
 3. Dans la réunion, laissez-le entrer. Dites aux autres que vous enregistrez.
-4. Regardez les mots apparaître. La fenêtre du navigateur se réduit au début de l'enregistrement. Ne la fermez pas ; **Afficher la réunion** la ramène.
+4. Regardez les mots apparaître. La réunion s'affiche juste au-dessus, dans SpareSeat. Vous pouvez y cliquer et y écrire. **Ouvrir dans une fenêtre** lui donne sa propre fenêtre.
 
 ![Enregistrement](images/fr-live.webp)
 
@@ -54,7 +54,7 @@ Cliquez sur **Ouvrir un fichier** ou déposez-le sur la fenêtre. L'enregistreme
 | Personne n'a laissé entrer SpareSeat | Demandez à l'hôte ou allongez l'attente dans **Réglages, Rejoindre et quitter** |
 | La réunion refuse les invités ou veut un compte | **Réglages, Invité, Rejoindre avec un compte**, puis connectez-vous. Un compte séparé est préférable |
 | Zoom n'autorise pas les applications d'aide | Rejoignez Zoom vous-même et utilisez **Enregistrer mon écran** |
-| Il a besoin de votre aide | Cliquez sur **Afficher la réunion** et terminez l'étape dans la fenêtre. L'enregistrement démarre seul |
+| Il a besoin de votre aide | Terminez l'étape directement dans l'image de la réunion. L'enregistrement démarre seul |
 
 ## Réglez-le à votre goût
 

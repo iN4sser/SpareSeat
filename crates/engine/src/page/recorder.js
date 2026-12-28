@@ -23,7 +23,8 @@ const kinds = {
   sound: ['audio/mp4;codecs=mp4a.40.2', 'audio/mp4;codecs=opus', 'audio/webm;codecs=opus'],
 };
 
-async function begin() {
+// Asks for the picture and the sound. A guest does so before it joins, so SpareSeat can show the way in.
+async function look() {
   const o = setup;
   stage = 'share';
   media = await navigator.mediaDevices.getDisplayMedia({
@@ -31,6 +32,11 @@ async function begin() {
     audio: { suppressLocalAudioPlayback: o.guest && !o.hear, echoCancellation: false, noiseSuppression: false, autoGainControl: false },
     systemAudio: 'include', windowAudio: 'system', selfBrowserSurface: 'exclude', surfaceSwitching: 'include', monitorTypeSurfaces: 'include',
   });
+  if (o.view) view(media.getVideoTracks()[0].clone()).catch(() => {});
+}
+async function begin() {
+  const o = setup;
+  if (!media || media.getVideoTracks()[0].readyState !== 'live') await look();
   const picture = media.getVideoTracks()[0], sound = media.getAudioTracks()[0];
   let mic;
   if (o.microphone) {
@@ -71,6 +77,28 @@ async function begin() {
   tell({ t: 'started', type: recorder ? recorder.mimeType : '', channels, sound: !!sound });
   show(true);
 }
+// Until when the picture comes faster, because the person is using it.
+let quick = 0;
+// A small picture for SpareSeat's own window, a few times a second.
+// It reads the frames directly, because a tab in the background does not play videos.
+async function view(track) {
+  own.push(new MediaStream([track]));
+  const frames = new MediaStreamTrackProcessor({ track, maxBufferSize: 1 }).readable.getReader();
+  const canvas = new OffscreenCanvas(1, 1), c = canvas.getContext('2d');
+  let next = 0;
+  for (;;) {
+    // The recording goes first when the way is busy. The newest picture waits meanwhile, so the last one before a still page is never lost.
+    while (performance.now() < next || ws.bufferedAmount > 500000) await new Promise(r => setTimeout(r, 40));
+    const { value: f, done } = await frames.read();
+    if (done || stopping) { f?.close(); return; }
+    next = performance.now() + (performance.now() < quick ? 80 : 240);
+    const w = Math.min(960, f.displayWidth), h = Math.round(w * f.displayHeight / f.displayWidth);
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    c.drawImage(f, 0, 0, w, h);
+    f.close();
+    send(3, await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.65 }));
+  }
+}
 let paused = false, seconds = 0;
 function pause(on) {
   paused = on;
@@ -86,7 +114,7 @@ async function finish() {
   await queue;
   tell({ t: 'finished' });
 }
-ws.onmessage = e => ({ stop: finish, pause: () => pause(true), resume: () => pause(false) })[e.data]?.();
+ws.onmessage = e => ({ stop: finish, quick: () => { quick = performance.now() + 4000; }, pause: () => pause(true), resume: () => pause(false) })[e.data]?.();
 ws.onclose = () => { [media, ...own].forEach(s => s && s.getTracks().forEach(t => t.stop())); };
 
 const texts = setup.texts;

@@ -16,9 +16,9 @@ You also need Chrome, Edge, Brave or Chromium.
 ![Home](images/en-home.webp)
 
 1. Copy the meeting link, or the whole invitation, and paste it on the home page. If Zoom needs a passcode, the invitation usually has it.
-2. Press **Join and record**. A browser window opens and the guest knocks.
+2. Press **Join and record**. The guest knocks at the meeting's door.
 3. In the meeting, let it in. Tell the others that you record.
-4. Watch the words appear. The browser window minimizes itself once recording starts. Do not close it; **Show the meeting** brings it back.
+4. Watch the words appear. The meeting itself shows right above them, inside SpareSeat. You can press and type in it. **Open in a window** gives it a window of its own.
 
 ![Recording](images/en-live.webp)
 
@@ -54,7 +54,7 @@ Press **Open a file**, or drop it on the window. A recording is written down. A 
 | Nobody let SpareSeat in | Ask the host, or allow a longer wait under **Settings, Joining and leaving** |
 | The meeting refuses guests or wants an account | **Settings, Guest, Join with an account**, then sign in. A separate account is best |
 | Zoom does not allow helper apps | Join in Zoom yourself and use **Record my screen** |
-| It needs your help | Press **Show the meeting** and finish the step in the window. Recording starts by itself |
+| It needs your help | Finish the step right in the picture of the meeting. Recording starts by itself |
 
 ## Make it yours
 

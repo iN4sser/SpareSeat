@@ -15,6 +15,7 @@ async fn practice() -> (String, Notes) {
         .route("/meet", page("meet.html"))
         .route("/teams", page("teams.html"))
         .route("/zoom", page("zoom.html"))
+        .route("/help", page("help.html"))
         .route("/common.js", get(|| async { ([("content-type", "text/javascript")], std::fs::read(format!("{PAGES}common.js")).unwrap()) }))
         .route("/speech.wav", get(|| async { ([("content-type", "audio/wav")], std::fs::read(format!("{PAGES}speech.wav")).unwrap()) }))
         .route("/note", post(|State(n): State<Notes>, b: String| async move { n.lock().unwrap().push(b) }))
@@ -25,29 +26,87 @@ async fn practice() -> (String, Notes) {
     tokio::spawn(async move { axum::serve(l, app).await.unwrap() });
     (url, notes)
 }
+/// Nobody sees the browser, so a person helps on the picture of the page.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs a browser"]
+async fn takes_a_helping_hand() {
+    let (url, notes) = practice().await;
+    let out = settings::data_dir().join("out");
+    std::fs::create_dir_all(&out).unwrap();
+    let wanted = std::env::var("SPARESEAT_TEST_BROWSER").unwrap_or_default();
+    let browser = browser::find().into_iter().find(|b| b.name == wanted).map_or(wanted, |b| b.path);
+    let s = Settings { browser, folder: out.to_string_lossy().into(), ..settings::load() };
+    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+    let order = Order { invite: Some(Invite { platform: Platform::Teams, url: format!("{url}/help"), passcode: String::new() }), title: String::new(), lang: Lang::En };
+    let h = start(s, order, Arc::new(move |e| drop(tx.send(e)))).unwrap();
+    let hand = |kind: &str, key: &str| h.send(Cmd::Hand(Hand { kind: kind.into(), key: key.into(), x: 0.5, y: 0.56, by: 100., clicks: 1, number: if key == "Enter" { 13 } else { 0 }, ..Default::default() }));
+    let (mut help, mut pictures) = (false, 0);
+    let end = tokio::time::timeout(Duration::from_secs(60), async {
+        while let Some(e) = rx.recv().await {
+            match e {
+                Event::Live(l) if l.phase == Phase::Help && !help => {
+                    assert!(l.note == "person" && !l.window, "{l:?}");
+                    help = true;
+                    ["move", "down", "up"].iter().for_each(|k| hand(k, ""));
+                    for k in ["h", "i", " ", "س", "ل", "Enter"] {
+                        hand("keydown", k);
+                        hand("keyup", k);
+                    }
+                    hand("wheel", "");
+                    let h = h.clone();
+                    tokio::spawn(async move {
+                        tokio::time::sleep(Duration::from_secs(4)).await;
+                        h.send(Cmd::Stop);
+                    });
+                }
+                Event::View(_) if help => pictures += 1,
+                Event::Failed(e) => return e,
+                _ => {}
+            }
+        }
+        String::new()
+    });
+    assert_eq!(end.await.expect("too long"), "cancelled");
+    let said = notes.lock().unwrap().clone();
+    println!("  {said:?}, {pictures} pictures");
+    assert!(pictures > 0 && ["focus", "typed hi سل", "wheel 1"].iter().all(|n| said.contains(&n.to_string())), "{said:?}");
+}
 async fn attend(s: &Settings, platform: Platform, url: String, passcode: &str) -> std::result::Result<(Meeting, Vec<Phase>, u32), String> {
     let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
     let order = Order { invite: Some(Invite { platform, url, passcode: passcode.into() }), title: String::new(), lang: Lang::En };
     let _handle = start(s.clone(), order, Arc::new(move |e| drop(tx.send(e))))?;
-    let (mut phases, mut people) = (vec![], 0);
+    let (mut phases, mut people, mut views, mut seen, mut before) = (vec![], 0, vec![], false, false);
     let end = tokio::time::timeout(Duration::from_secs(120), async {
         while let Some(e) = rx.recv().await {
             match e {
                 Event::Live(l) => {
                     people = people.max(l.people.unwrap_or(0));
+                    seen |= l.window;
                     if phases.last() != Some(&l.phase) {
                         phases.push(l.phase);
                         println!("  {:?} {}", l.phase, l.note);
                     }
                 }
                 Event::Line(l) => println!("  [{:.1}-{:.1}] {}: {}", l.start, l.end, l.who, l.text),
+                Event::View(jpeg) => {
+                    before |= phases.last().is_some_and(|p| *p != Phase::Recording);
+                    views.push(jpeg);
+                }
                 Event::Done(m) => return Ok(*m),
                 Event::Failed(e) => return Err(e),
             }
         }
         Err("nothing".into())
     });
-    Ok((end.await.map_err(|_| "too long")??, phases, people))
+    let m = end.await.map_err(|_| "too long")??;
+    // The live picture for the app's window keeps changing, although the browser is out of sight.
+    let (all, bytes) = (views.len(), views.iter().map(Vec::len).max().unwrap_or(0));
+    views.dedup();
+    println!("  live picture: {all} times, {} different, up to {bytes} bytes", views.len());
+    assert!(before && !seen, "shown before joining: {before}, a window was seen: {seen}");
+    assert!(views.len() > 12 && views.iter().all(|v| v.starts_with(&[0xff, 0xd8])));
+    std::fs::write(Path::new(&s.folder).join("view.jpg"), views.last().unwrap()).unwrap();
+    Ok((m, phases, people))
 }
 
 /// The speech engine once came without the compiler's speed settings on Windows, and only in the released app.
@@ -126,7 +185,7 @@ async fn joins_records_and_leaves() {
         assert_eq!(people, [2, 3, 2][["meet", "teams", "zoom"].iter().position(|p| *p == path).unwrap()]);
         assert!((10..=20).contains(&m.seconds), "{}", m.seconds);
         assert_eq!(m.title, ["Weekly budget", "Launch review", "Client call"][["meet", "teams", "zoom"].iter().position(|p| *p == path).unwrap()]);
-        // The window is minimized by now, and the page still has to be drawn.
+        // The window is out of sight by now, and the page still has to be drawn.
         let drawn: Vec<_> = said.iter().filter(|n| n.starts_with("drawn")).skip(1).collect();
         assert!(!drawn.is_empty() && drawn.iter().all(|n| n.ends_with(" visible") && n.split(' ').nth(1).unwrap().parse::<u32>().unwrap() > 5), "{said:?}");
         // The speech has to be in the kept sound.
