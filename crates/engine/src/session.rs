@@ -325,7 +325,7 @@ impl Run {
                                 }
                                 match v["phase"].as_str().unwrap_or("") {
                                     // Recording already, and its first message is on the way. A second start would double the sound.
-                                    "inside" if self.meeting.is_none() && captured => {}
+                                    "inside" if self.meeting.is_none() && captured => drop(window.cdp.eval(&g.tab, "again()", false).await),
                                     "inside" if self.meeting.is_none() => {
                                         if self.order.title.is_empty() {
                                             self.live.title = v["title"].as_str().unwrap_or("").to_owned();

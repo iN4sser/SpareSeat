@@ -3,6 +3,7 @@ const setup = JSON.parse(document.getElementById('setup').textContent);
 const $ = id => document.getElementById(id);
 const ws = new WebSocket(`ws://${location.host}${location.pathname}ws`);
 ws.binaryType = 'arraybuffer';
+const opened = new Promise(r => ws.addEventListener('open', r, { once: true }));
 const tell = m => ws.readyState === 1 && ws.send(JSON.stringify(m));
 let stage = '', media, recorder, context, queue = Promise.resolve(), stopping = false, own = [];
 
@@ -26,6 +27,8 @@ const kinds = {
 // Asks for the picture and the sound. A guest does so before it joins, so SpareSeat can show the way in.
 async function look() {
   const o = setup;
+  stage = 'line';
+  await opened;
   stage = 'share';
   media = await navigator.mediaDevices.getDisplayMedia({
     video: { frameRate: { ideal: o.fps, max: o.fps }, width: { max: Math.round(o.height * 16 / 9) }, height: { max: o.height } },
@@ -34,6 +37,9 @@ async function look() {
   });
   if (o.view) view(media.getVideoTracks()[0].clone()).catch(() => {});
 }
+// Said once more when SpareSeat has not heard it.
+let started;
+const again = () => { if (started) tell(started); };
 async function begin() {
   const o = setup;
   if (!media || media.getVideoTracks()[0].readyState !== 'live') await look();
@@ -74,7 +80,8 @@ async function begin() {
     recorder.start(1000);
   }
   picture.onended = () => { if (!stopping) tell({ t: 'ended' }); };
-  tell({ t: 'started', type: recorder ? recorder.mimeType : '', channels, sound: !!sound });
+  started = { t: 'started', type: recorder ? recorder.mimeType : '', channels, sound: !!sound };
+  tell(started);
   show(true);
 }
 // Until when the picture comes faster, because the person is using it.
